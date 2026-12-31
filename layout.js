@@ -68,6 +68,26 @@ function buildLayout(r, width, service = true) {
     cache.set(id, q);
     return q;
   }
+  // Do not draw the continuation of the driven rail over the padded station lead.
+  const tail = new Set();
+  if (r.pattern)
+    for (const row of rows) {
+      const ids = row[5];
+      for (const [index, id] of ids.entries())
+        if (axis.get(id) === 0 || axis.get(id) === pos) {
+          for (const step of [-1, 1]) {
+            for (let k = index; ids[k + step] != null; k += step) {
+              const target = ids[k + step];
+              if (axis.has(target)) break;
+              const q = project(target);
+              if (!q || (axis.get(id) === 0 ? q.s >= 250 : q.s <= pos + 250))
+                break;
+              tail.add(edge(ids[k], target));
+              if (degree[target] > 2) break;
+            }
+          }
+        }
+    }
   const links = [],
     starts = new Map(),
     ends = new Map();
@@ -77,7 +97,7 @@ function buildLayout(r, width, service = true) {
     for (let j = 1; j < ids.length; j++) {
       const u = ids[j - 1],
         v = ids[j];
-      if (used.has(edge(u, v))) continue;
+      if (used.has(edge(u, v)) || tail.has(edge(u, v))) continue;
       let a = project(u),
         b = project(v);
       if (!a || !b) continue;
@@ -163,7 +183,7 @@ function buildLayout(r, width, service = true) {
           continue;
         seen.add(p.id);
         const block = blocks[Math.floor(p.s / 25)];
-        if (block) block.joins.push(p);
+        if (block) block.joins.push({ ...p, link: l });
       }
     }
   }
@@ -388,6 +408,7 @@ function emitLayout(layout, opt, add, object, place, write, r) {
     for (const p of b.joins) {
       joints.push([cm(p.s), cm(p.x), p.id].join(","));
       const z = p.s - s;
+      if (!opt.lite) mesh += switchwork(p, p.link, z);
       // Static switch motor, tie bar, and check rails at the shared node.
       mesh +=
         box(p.x - 1.3, -0.14, z - 0.075, 2.6, 0.06, 0.15, dark) +
@@ -506,4 +527,54 @@ function deckRanges(block, platformSide) {
     else groups.push([l, h]);
   }
   return groups;
+}
+
+// Tapered blades and crossing nose aligned with the diverging rail.
+function switchwork(p, l, z) {
+  const dir = l.a.id === p.id ? 1 : -1,
+    slope = l.slope * dir,
+    hand = Math.sign(slope);
+  if (Math.abs(slope) < 0.012 || Math.abs(slope) > 0.35) return "";
+  const reach = Math.min(18, 1.508 / Math.abs(slope)),
+    x = p.x;
+  let mesh = "";
+  function blade(a, b, u, v, w, h) {
+    const q = (t, y) => [cm(t), -0.001, cm(z + dir * y)];
+    mesh += face(
+      [q(a - w, u), q(a + w, u), q(b + h, v), q(b - h, v)],
+      "185,181,170",
+    );
+  }
+  blade(
+    x + hand * 0.7,
+    x + hand * 0.7 - slope * 0.55,
+    0,
+    Math.min(5.5, reach * 0.6),
+    0.01,
+    0.052,
+  );
+  if (reach < 18) {
+    const toe = x + hand * 0.754;
+    blade(toe, toe + slope * 1.6, reach, reach + 1.6, 0.012, 0.058);
+    blade(toe, toe, reach, reach + 1.6, 0.012, 0.058);
+    blade(
+      x - hand * 0.635,
+      x - hand * 0.635,
+      reach - 1.5,
+      reach + 1.5,
+      0.036,
+      0.036,
+    );
+    for (const offset of [-1.1, -0.55, 0, 0.55, 1.1])
+      mesh += box(
+        x - 1.43 + Math.min(0, 1.55 * hand),
+        -0.195,
+        z + dir * (reach + offset),
+        4.41,
+        0.045,
+        0.19,
+        "99,89,80",
+      );
+  }
+  return mesh;
 }

@@ -90,8 +90,9 @@ function fitPlatforms(r, l) {
           if (x < c) left = Math.max(left, x);
           else right = Math.min(right, x);
         }
-        const L = a - left < 3.25,
-          R = right - b < 3.25;
+        const gap = r.pattern ? 5.6 : 3.25,
+          L = a - left < (left === 0 ? gap : 3.25),
+          R = right - b < (right === 0 ? gap : 3.25);
         return [
           cm(L ? left + 1.65 : a),
           cm(R ? right - 1.65 : b),
@@ -153,7 +154,7 @@ function fitPlatforms(r, l) {
           t.at = Math.round(aim);
       }
     }
-    if (!pads.length && t.side) {
+    if (!near && t.side) {
       const w = t.narrow ? 2.4 : 5.3,
         a = t.side < 0 ? -1.65 - w : 1.65,
         b = a + w;

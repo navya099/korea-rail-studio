@@ -292,6 +292,7 @@ function generate(r, selected, opt) {
   if (opt.sky) {
     add(0, ".Back 0");
   }
+  operationReport(r,selected,write);
   const layout = opt.layout;
   if (layout)
     stationObjects(r, layout, opt, files, folder, object, place, write);
@@ -666,7 +667,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.6 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.7 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...(opt.sky
       ? [
@@ -699,7 +700,7 @@ function generate(r, selected, opt) {
   write(
     "README.txt",
     title +
-      "\nRailway/Route 안의 CSV를 열고 차량을 직접 선택하세요. 출발역 정차점 250 m.\n지도 기반 근사 노선. 실제 운전용이 아닙니다. 반경 100m로 보정한 구간 수 " +
+      "\nRailway/Route 안의 CSV를 열고 차량을 직접 선택하세요. 출발역 정차점은 operation.csv의 stop_m을 확인하세요.\n지도 기반 근사 노선. 실제 운전용이 아닙니다. 반경 100m로 보정한 구간 수 " +
       clipped +
       "\n" +
       document.querySelector("footer").innerText +

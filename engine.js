@@ -82,8 +82,8 @@ function search(start, end, prefer) {
   return [];
 }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-function route(start, end, prefer) {
-  const seq = search(start, end, prefer);
+function route(start, end, prefer, fixed) {
+  const seq = fixed ?? search(start, end, prefer);
   if (!seq.length)
     throw Error(
       "연결된 선로를 찾지 못했습니다. 다른 역이나 같은 역의 다른 노선을 선택하세요.",

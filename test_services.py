@@ -1,0 +1,46 @@
+from playwright.sync_api import sync_playwright
+from pathlib import Path
+import zipfile,re
+def get_map(z,objects,i):
+ return z.read(next(k for k in objects if k.endswith('/map'+str(i)+'.csv')))
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ page=browser.new_page()
+ page.on('pageerror',lambda e:print(e,flush=True))
+ page.set_default_timeout(120000)
+ page.set_content(Path('Rail.html').read_text())
+ print(page.inner_text('#msg'),page.inner_text('#trackStatus'),flush=True)
+ assert page.is_enabled('#save')
+ page.set_default_timeout(120000)
+ for kind in ['regular','local','express','ktx']:
+  page.select_option('#pattern',kind)
+  print(kind,page.inner_text('#via'),page.inner_text('#clearance'),page.inner_text('#msg'))
+  assert page.is_enabled('#save')
+  if kind=='local':
+   page.select_option('#trackStation',index=2)
+   page.locator('#layoutPanel').screenshot(path='../v07-Plan.png')
+  with page.expect_download() as dl:page.click('#save')
+  dl.value.save_as('../Seoul-Suwon-'+kind+'-v07.zip')
+  with zipfile.ZipFile(dl.value.path()) as z:
+   assert not z.testzip()
+   route=z.read(next(n for n in z.namelist() if '/Route/' in n)).decode()
+   assert route.count('.Stop ')==dict(regular=3,local=23,express=8,ktx=3)[kind]
+   assert all(row.split(',')[3] in ['1','-1'] for row in z.read('operation.csv').decode().splitlines() if ',stop,' in row)
+   assert 'running_path.csv' in z.namelist()
+   for ref in re.findall(r'\) (KR.*?\.csv)',route):assert 'Railway/Object/'+ref.replace(chr(92),'/') in z.namelist()
+   for f in z.namelist():
+    if '/Object/' in f and f.endswith('.csv'):
+     data=z.read(f).decode()
+     assert 'NaN' not in data
+     for name in re.findall('LoadTexture,([^\\r\\n]+)',data):assert f.rsplit('/',1)[0]+'/'+name in z.namelist()
+ page.select_option('#pattern','regular')
+ page.select_option('#trackStation',index=2)
+ page.click('#choices')
+ page.locator('#candidates button').first.click()
+ assert '진입선 변경' in page.inner_text('#serviceHint')
+ assert page.locator('#stops input:checked').count()==3
+ for kind in ['regular','express','local']:
+  page.select_option('#pattern',kind)
+  page.click('#swap')
+  assert page.is_enabled('#save') and '수원 → 서울' in page.inner_text('#title')
+  print(kind,page.inner_text('#via'))
