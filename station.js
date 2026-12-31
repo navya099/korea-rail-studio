@@ -271,6 +271,7 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
     rect(g, "#ddd", 0, 224, 512, 32);
     label(g, "안전문     •     출입문", 256, 23, 17, "white", 230);
   });
+  buildHalls(r, l, opt, paint, label, rect, place, object, write);
   const report = [
     "station,way,ref,source,start_m,end_m,left_m,right_m,left_end_m,right_end_m,type,door_side,screen,stop_m",
   ];
@@ -340,18 +341,39 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
         t = l.stations[j],
         name = r.list[j].name,
         at = 250 + r.list[j].s,
+        [model, en, brand, accent, trim] = t.style,
+        mapped = l.halls.some((q) => q.j === j && q.base > 0),
         entry =
           r.path[clamp(k - 10, 0, r.path.length - 1)].w[1] !== 1 &&
           t.count >= 2 &&
-          k === Math.floor((at + 80) / 25) &&
+          k === (mapped ? t.entry : Math.floor((at + 80) / 25)) &&
           len > 22,
         sign = paint("stop" + j + "p" + id, (g) => {
           rect(g, navy);
           rect(g, "#f7fafb", 7, 7, 498, 242);
-          rect(g, "#135fa6", 7, 188, 498, 61);
-          label(g, name, ref ? 190 : 256, 122, 89, navy, ref ? 336 : 470);
+          rect(g, brand, 7, 188, 498, 61);
+          rect(g, accent, 7, 178, 498, 10);
+          label(
+            g,
+            name,
+            ref ? 190 : 256,
+            en ? 102 : 122,
+            en ? 82 : 89,
+            navy,
+            ref ? 336 : 470,
+          );
+          if (en)
+            label(
+              g,
+              en.replace(" STATION", ""),
+              ref ? 190 : 256,
+              151,
+              29,
+              brand,
+              ref ? 326 : 460,
+            );
           if (ref) {
-            rect(g, navy, 369, 17, 128, 158);
+            rect(g, brand, 369, 17, 128, 158);
             label(
               g,
               ref
@@ -466,7 +488,23 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
       if (w < 2.65 || len < 6) continue;
       const roof = h + 3.91,
         u = 0.18;
-      const opening = entry && !opt.lite && w >= 6;
+      const opening =
+        entry &&
+        !opt.lite &&
+        w >= 6 &&
+        Math.abs(d - b) <= 3 &&
+        (!mapped ||
+          l.halls.some(
+            (q) =>
+              q.j === j &&
+              q.base > 0 &&
+              !q.shed &&
+              [4, 21].every((v) =>
+                hallSections(q.poly, p.s + v - q.origin).some(
+                  ([lo, hi]) => lo < m - 1.9 && hi > m + 1.9,
+                ),
+              ),
+          ));
       if (p.roof) {
         const left = a + u,
           right = b - u;
@@ -495,7 +533,7 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
             cover(left, l, c + u, l, z, f);
             cover(v, right, v, d - u, z, f);
             cover(l, v, l, v, z, z + 4);
-            cover(l, v, l, v, z + 17, f);
+            cover(l, v, l, v, z + (mapped ? 21 : 17), f);
           } else cover(left, right, c + u, d - u, z, f);
         }
         for (const [x, y] of [
@@ -503,20 +541,85 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
           [right, d - u],
         ]) {
           edge(x, y, roof - 0.25, roof, z, f, "", silver);
-          edge(x, y, roof - 0.24, roof - 0.15, z, f, "", blue);
+          edge(x, y, roof - 0.24, roof - 0.12, z, f, "", trim);
+          if (!opt.lite) {
+            const sign = x === left ? 1 : -1;
+            slab(
+              x,
+              x + 0.13 * sign,
+              y,
+              y + 0.13 * sign,
+              roof - 0.265,
+              z,
+              f,
+              "",
+              dark,
+            );
+            for (const v of [0.35, 0.68]) {
+              const margin = sign * Math.min(0.85, w / 4);
+              const start = x + (y - x) * v + margin;
+              part(
+                start - 0.08,
+                roof - 0.355,
+                z + v * len - 0.9,
+                0.16,
+                0.085,
+                1.8,
+                "255,252,224",
+              );
+            }
+          }
         }
         cross(left, right, roof - 0.25, roof, z, "", steel);
         cross(c + u, d - u, roof - 0.25, roof, f, "", steel);
         for (const fraction of len > 16 ? [0.23, 0.77] : [0.5]) {
           const q = z + len * fraction,
             x = (a + b + (c + d - a - b) * fraction) / 2;
-          if (!entry || w < 6 || opt.lite) {
+          if (!opening) {
             part(x - 0.15, h, q - 0.15, 0.3, 3.65, 0.3, silver);
             part(x - 0.18, h, q - 0.18, 0.36, 0.54, 0.36, steel);
-            part(x - 0.16, h + 1.25, q - 0.16, 0.32, 0.18, 0.32, blue);
+            part(x - 0.16, h + 1.25, q - 0.16, 0.32, 0.18, 0.32, trim);
             part(x - w * 0.46, roof - 0.45, q - 0.1, w * 0.92, 0.2, 0.2, steel);
+            if (!opt.lite && mapped && w > 5 && len > 16) {
+              const shell = l.halls.find(
+                (t) =>
+                  t.j === j &&
+                  t.base > 0 &&
+                  hallSections(t.poly, k * 25 + q - t.origin).some(
+                    ([a, b]) => x > a + 0.5 && x < b - 0.5,
+                  ),
+              );
+              if (shell) {
+                const top = shell.shed ? 13.2 : shell.base;
+                part(x - 0.31, roof, q - 0.31, 0.62, top - roof, 0.62, steel);
+                part(x - 0.57, top - 0.71, q - 0.55, 1.14, 0.71, 1.1, silver);
+              }
+            }
             if (!opt.lite)
               for (const s of [-1, 1]) {
+                if (w > 4.5) {
+                  const arm = s * w * 0.42;
+                  part(
+                    Math.min(x, x + arm),
+                    roof - 0.88,
+                    q - 0.065,
+                    Math.abs(arm),
+                    0.085,
+                    0.13,
+                    trim,
+                  );
+                  for (let i = 0; i < 4; i++)
+                    mesh += beam(
+                      x + (arm * i) / 4,
+                      roof - (i % 2 ? 0.45 : 0.84),
+                      x + (arm * (i + 1)) / 4,
+                      roof - (i % 2 ? 0.84 : 0.45),
+                      q,
+                      0.06,
+                      0.075,
+                      steel,
+                    );
+                }
                 panel(
                   [
                     [x, roof - 1.26, q],
@@ -542,9 +645,10 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
       }
       if (len < 15 || Math.abs(d - b) > 3) continue;
       if (opening) {
-        stairs.push(m);
+        if (!mapped) stairs.push(m);
         // Stairs and adjoining escalator leading up into the concourse.
-        const rise = 7.65 - h;
+        const landing = mapped ? 9.39 : 7.65,
+          rise = landing - h;
         for (let i = 0; i < 40; i++)
           part(
             m - 1.74,
@@ -559,8 +663,8 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
           panel(
             [
               [x, h, z + 2],
-              [x, 7.65, z + 14.4],
-              [x, 8.62, z + 14.4],
+              [x, landing, z + 14.4],
+              [x, landing + 0.97, z + 14.4],
               [x, h + 0.97, z + 2],
             ],
             "",
@@ -569,8 +673,8 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
           panel(
             [
               [x, h + 0.94, z + 2],
-              [x, 8.59, z + 14.4],
-              [x, 8.68, z + 14.4],
+              [x, landing + 0.94, z + 14.4],
+              [x, landing + 1.03, z + 14.4],
               [x, h + 1.03, z + 2],
             ],
             "",
@@ -581,13 +685,37 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
           [
             [m + 0.22, h, z + 2],
             [m + 1.62, h, z + 2],
-            [m + 1.62, 7.65, z + 14.4],
-            [m + 0.22, 7.65, z + 14.4],
+            [m + 1.62, landing, z + 14.4],
+            [m + 0.22, landing, z + 14.4],
           ],
           "",
           steel,
         );
+        for (let i = 0; i < 40; i++)
+          part(
+            m + 0.26,
+            h + (i * rise) / 40,
+            z + 2 + i * 0.31,
+            1.32,
+            rise / 40,
+            0.312,
+            "81,88,93",
+          );
         part(m - 1.75, h, z + 14.4, 3.4, rise, 2.5, silver);
+        if (mapped) {
+          const lift = paint("lift", (g) => {
+            rect(g, "#344550");
+            for (const x of [22, 258]) rect(g, "#a5b4bd", x, 30, 232, 226);
+            rect(g, "#182433", 157, 1, 198, 26);
+            label(g, "▲  2F", 256, 21, 21, "#ffd364", 130);
+          });
+          part(m - 1.22, h, z + 17.4, 2.44, rise, 2.4, steel);
+          for (const x of [m - 1.23, m + 1.23])
+            edge(x, x, h, landing, z + 17.4, z + 19.8, "hallglass", white);
+          cross(m - 1.18, m + 1.18, h, h + 2.45, z + 19.81, lift);
+          cross(m - 1.18, m + 1.18, h, h + 2.45, z + 17.39, lift);
+          part(m - 1.23, h + 2.47, z + 17.31, 2.46, 0.22, 2.58, trim);
+        }
         continue;
       }
       const q = z + len * 0.5,
@@ -596,6 +724,23 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
         for (const x of [m - sw * 0.33, m + sw * 0.33])
           part(x - 0.025, h + 3.1, q, 0.05, 0.6, 0.05, steel);
         cross(m - sw / 2, m + sw / 2, h + 1.85, h + 3.22, q, sign);
+        if (!opt.lite && ref && w >= 5) {
+          const refs = ref.split(";");
+          for (const side of [-1, 1]) {
+            const num = refs[side < 0 ? 0 : refs.length - 1];
+            const tile = paint(
+              "number" + j + "_" + num.replace(/[^0-9A-Za-z]/g, "_"),
+              (g) => {
+                rect(g, brand);
+                rect(g, accent, 0, 235, 512, 21);
+                label(g, num, 256, 188, 188, "white", 436);
+              },
+            );
+            const x = m + side * (w / 2 - 0.93);
+            part(x - 0.025, h + 3, q + 1.5, 0.05, 0.69, 0.05, steel);
+            cross(x - 0.46, x + 0.46, h + 2.12, h + 3.02, q + 1.5, tile);
+          }
+        }
       }
       if (!opt.lite && w > 3.7) {
         for (const s of [-1, 1]) {

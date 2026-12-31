@@ -309,8 +309,18 @@ function generate(r, selected, opt) {
   }
   operationReport(r, selected, write);
   const layout = opt.layout;
+  const geometry = routeGeometry(r, opt);
   if (layout)
-    stationObjects(r, layout, opt, files, folder, object, place, write);
+    stationObjects(
+      r,
+      layout,
+      { ...opt, geometry },
+      files,
+      folder,
+      object,
+      place,
+      write,
+    );
   if (layout)
     emitLayout(layout, { ...opt, code }, add, object, place, write, r);
   const details = landscape(r, opt, place, object, offset);
@@ -321,7 +331,7 @@ function generate(r, selected, opt) {
   if (r.path[0].w[1] !== 2) add(0, ".Height 0.5");
   const driveProfile = [];
   let lastLimit = 0;
-  const geometry = routeGeometry(r, opt);
+
   write(
     "fit.json",
     JSON.stringify(
@@ -458,16 +468,31 @@ function generate(r, selected, opt) {
           );
       }
       if (type !== 1 && (type === 2 || block?.parts.length)) {
-        const y = type === 2 ? -0.46 : -0.48;
+        const yard =
+          type === 0 &&
+          block &&
+          r.list.some((t) => Math.abs(s - offset - t.s) < 550);
+        const y = type === 2 ? -0.46 : yard ? -0.345 : -0.48;
+        const margin = (step) => {
+          const other = layout?.blocks[s / 25 + step];
+          return yard && other
+            ? [
+                Math.min(l, Math.floor(other.left - 3.4)),
+                Math.max(h, Math.ceil(other.right + 3.4)),
+              ]
+            : [l, h];
+        };
+        const [a, b] = margin(-1),
+          [c, d] = margin(1);
         place(
           s,
-          object("yardBed" + [type, l, h].join("_"), () =>
+          object("yardBed" + [type, Number(!!yard), a, b, c, d].join("_"), () =>
             face(
               [
-                [l + 0.3, y, 0],
-                [h - 0.3, y, 0],
-                [h - 0.3, y, 25],
-                [l + 0.3, y, 25],
+                [a + 0.3, y, 0],
+                [b - 0.3, y, 0],
+                [d - 0.3, y, 25],
+                [c + 0.3, y, 25],
               ],
               "218,213,205",
               "ballast",
@@ -735,6 +760,14 @@ function generate(r, selected, opt) {
       });
     }
     for (const { s, x, v } of r.buildings) {
+      if (
+        layout?.halls?.some((t) =>
+          hallSections(t.poly, s + offset - t.origin).some(
+            ([a, b]) => x >= a - 3 && x <= b + 3,
+          ),
+        )
+      )
+        continue;
       const tagged = env.use(v),
         use =
           tagged ||
@@ -967,7 +1000,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.12 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.13 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

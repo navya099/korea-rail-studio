@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 import re
 root=Path('..')
-with ZipFile(root/'Seoul-Suwon-regular-v012.zip') as src,ZipFile(root/'Signal-Test-v012.zip','w',ZIP_DEFLATED) as z:
+with ZipFile(root/'Seoul-Suwon-regular-v013.zip') as src,ZipFile(root/'Signal-Test-v013.zip','w',ZIP_DEFLATED) as z:
  names={p.split('/')[-1]:p for p in src.namelist() if '/Object/' in p}
  queue=['kr.animated','ground.csv','rail.csv','mast4_18.csv','sky.jpg']+[f'krLamp{i}.csv' for i in range(5)]
  seen=set()
