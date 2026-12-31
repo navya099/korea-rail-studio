@@ -218,6 +218,7 @@ function buildLayout(r, width, service = true) {
       }
     }
   }
+  refineParallel(blocks, r.list);
   let active = new Map(),
     max = 0;
   for (const [i, b] of blocks.entries()) {

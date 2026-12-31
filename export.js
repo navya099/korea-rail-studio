@@ -320,10 +320,24 @@ function generate(r, selected, opt) {
   add(0, ".Ground 0");
   if (r.path[0].w[1] !== 2) add(0, ".Height 0.5");
   const driveProfile = [];
-  let lastLimit = 0,
-    clipped = 0;
+  let lastLimit = 0;
+  const geometry = routeGeometry(r, opt);
+  write(
+    "fit.json",
+    JSON.stringify(
+      {
+        step_m: 25,
+        offset_m: offset,
+        minimum_radius_clips: geometry.clipped,
+        previous_m: geometry.before,
+        current_m: geometry.after,
+      },
+      null,
+      2,
+    ),
+  );
   const report = [
-    "distance_m,longitude,latitude,dem_m,line,structure,radius_m,pitch_per_mille,speed_kmh",
+    "distance_m,longitude,latitude,dem_m,line,structure,radius_m,pitch_per_mille,speed_kmh,viewer_m,cant_mm,curve_type,rail_height_m,height_source,heading_rad,map_error_m,lateral_error_m,previous_error_m",
   ];
   for (let i = -10; i < r.path.length + 12; i++) {
     const o = r.path[clamp(i, 0, r.path.length - 1)],
@@ -332,20 +346,15 @@ function generate(r, selected, opt) {
       !!layout?.blocks[s / 25]?.pads.length ||
       r.list.some((t) => s >= offset + t.s - 170 && s < offset + t.s + 30);
     let type = o.w[1];
-    const prev = r.path[i - 1];
-    let delta = prev && i < r.path.length ? o.angle - prev.angle : 0;
-    delta = Math.atan2(Math.sin(delta), Math.cos(delta));
-    if (Math.abs(delta) > 0.25) clipped++;
-    const radius =
-      Math.abs(delta) < 0.0005 ? 0 : Math.round(25 / clamp(delta, -0.25, 0.25));
-    const alt = (j) => r.path[clamp(j, 0, r.path.length - 1)].p[2];
-    const pitch =
-      opt.slope && !stopZone && !type
-        ? clamp(Math.round(alt(i + 20) - alt(i - 20)), -25, 25)
-        : 0;
-    add(s, ".Curve " + radius + ";0");
+    const sample = geometry.rows[i];
+    const { radius, pitch, speed, cant } = sample || {
+      radius: 0,
+      pitch: 0,
+      speed: geometry.rows[i < 0 ? 0 : r.path.length - 1].speed,
+      cant: 0,
+    };
+    add(s, ".Curve " + radius + ";" + cant);
     add(s, ".Pitch " + pitch);
-    const speed = /^[0-9]+$/.test(o.w[2]) && +o.w[2] > 0 ? +o.w[2] : opt.speed;
     driveProfile.push({
       speed,
       type,
@@ -361,12 +370,22 @@ function generate(r, selected, opt) {
       report.push(
         [
           o.s,
-          ...o.p.map((x) => x.toFixed(6)),
+          ...o.p.slice(0, 2).map((x) => x.toFixed(8)),
+          sample.dem.toFixed(2),
           lines[o.w[0]].replaceAll(",", " "),
           ["surface", "tunnel", "bridge"][type],
           radius,
           pitch,
           speed,
+          s,
+          cant,
+          sample.kind,
+          sample.height?.toFixed(3) ?? "",
+          sample.source,
+          sample.yaw.toFixed(10),
+          sample.error.toFixed(3),
+          sample.cross.toFixed(3),
+          sample.previous.toFixed(3),
         ].join(","),
       );
     const block = layout?.blocks[s / 25];
@@ -948,7 +967,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.10 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.11 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky
@@ -983,7 +1002,8 @@ function generate(r, selected, opt) {
     "README.txt",
     title +
       "\nRailway/Route 안의 CSV를 열고 차량을 직접 선택하세요. 출발역 정차점은 operation.csv의 stop_m을 확인하세요. 시각표는 timetable.csv에, 신호 및 표지 추정 위치는 signals.csv에 기록됩니다.\n지도 기반 근사 노선. 실제 운전용이 아닙니다. 반경 100m로 보정한 구간 수 " +
-      clipped +
+      geometry.clipped +
+      "\nprofile.csv에 25m별 선형과 추정 고도, fit.json에 지도 오차가 있습니다.\n" +
       "\n" +
       document.querySelector("footer").innerText +
       "\n" +

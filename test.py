@@ -19,14 +19,14 @@ with sync_playwright() as pw:
   if i==0:
    page.select_option('#trackStation',value='2975')
    assert '16선' in page.inner_text('#trackStatus')
-   page.locator('#layoutPanel').screenshot(path='../v010-FreePlan.png')
+   page.locator('#layoutPanel').screenshot(path='../v011-FreePlan.png')
   with page.expect_download() as dl:page.click('#save')
-  path=['../Seoul-Suwon-v010.zip','../Gangnam-Jamsil-v010.zip'][i]
+  path=['../Seoul-Suwon-v011.zip','../Gangnam-Jamsil-v011.zip'][i]
   dl.value.save_as(path)
   z=zipfile.ZipFile(path);assert not z.testzip()
-  route=z.read(next(x for x in z.namelist() if '/Route/' in x)).decode('utf-8-sig')
+  route=z.read(next(x for x in z.NameToInfo if '/Route/' in x)).decode('utf-8-sig')
   refs=re.findall(r'\) (KR.*?\.csv)',route)
-  for ref in refs:assert 'Railway/Object/'+ref.replace(chr(92),'/') in z.namelist()
+  for ref in refs:assert 'Railway/Object/'+ref.replace(chr(92),'/') in z.NameToInfo
   print(len(refs),route.count('.Stop '),len(route),route[route.index('With Track'):][:400])
   assert route.count('.Stop ')==[23,2][i]
   assert max(map(int,re.findall(r'\.FreeObj 0;(\d+)',route)))==len(refs)-6
@@ -41,15 +41,15 @@ with sync_playwright() as pw:
   assert not active
   distances=list(map(int,re.findall(r'^([0-9]+),',route,re.M)))
   assert sorted(set(distances))==distances
-  objects=[k for k in z.namelist() if '/Object/' in k and k.endswith('.csv')]
+  objects=[k for k in z.NameToInfo if '/Object/' in k and k.endswith('.csv')]
   for k in objects:
    text=z.read(k).decode('utf-8-sig')
    assert 'NaN' not in text
    for png in re.findall('LoadTexture,([^\\r\\n]+)',text):
-    assert k.rsplit('/',1)[0]+'/'+png in z.namelist(),png
+    assert k.rsplit('/',1)[0]+'/'+png in z.NameToInfo,png
   assert ('urban_' in route)==(i==0)
   assert ('.RailStart ' in route)
-  assert 'alignment.csv' in z.namelist()
+  assert 'alignment.csv' in z.NameToInfo
   geo=z.read('platform_geometry.csv').decode('utf-8-sig')
   assert 'polygon' in geo
   if not i:
@@ -109,10 +109,10 @@ with sync_playwright() as pw:
  print(page.inner_text('#msg'),page.inner_text('#summary'),flush=True)
  assert page.is_enabled('#save')
  with page.expect_download() as dl:page.click('#save')
- dl.value.save_as('../Cheongpyeong-Chuncheon-v010.zip')
+ dl.value.save_as('../Cheongpyeong-Chuncheon-v011.zip')
  with zipfile.ZipFile(dl.value.path()) as z:
   assert not z.testzip()
-  panels=[z.read(k) for k in z.namelist() if '/map' in k]
+  panels=[z.read(k) for k in z.NameToInfo if '/map' in k]
   for name in (b'forest.jpg',b'asphalt',b'river.jpg'):
    print(name,sum(name in b for b in panels))
    assert any(name in b for b in panels)

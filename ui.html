@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff3f5;color:#182d40;font:15px/1.55 "Malgun Gothic",sans-serif}header{background:#112b40;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header b{font-size:21px}header span{margin-left:auto;color:#a8c8d7}svg{width:36px}main{display:grid;grid-template-columns:326px 1fr;gap:22px;margin:26px auto;max-width:1240px;width:93%}section,aside{background:white;border:1px solid #dce4e8;border-radius:15px;padding:22px;min-width:0}h2{font-size:18px;margin:0 0 15px}label{display:block;margin:9px 0;color:#415869}input,select,button{font:inherit;accent-color:#007f76}input:not([type=checkbox]),select,button{width:100%;border-radius:8px;padding:9px;border:1px solid #ccdade;color:#18374e;background:white}button{cursor:pointer;font-weight:bold}button:hover{filter:brightness(.95)}button.primary{background:#097d73;border:none;color:white;padding:12px}button:disabled{opacity:.45;cursor:default}hr{border:0;border-top:1px solid #e3e9ed;margin:19px 0}small,footer{font-size:13px;color:#586f7e}canvas{width:100%;height:340px;display:block;border-radius:10px;background:#122f41}#summary{display:flex;gap:4%;margin:16px 0}#summary b{font: bold 22px sans-serif;display:block}#stops{max-height:224px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px}#stops label{background:#eff5f6;border-radius:7px;padding:7px;margin:0;font-size:14px}#stops small{display:block;margin-left:24px}.row{display:flex;align-items:center;gap:9px;justify-content:space-between;margin:12px 0}.row button{width:auto;padding:5px 10px;font-size:13px}.row h2{margin:0}#msg{color:#9b441f;margin:10px 0}footer{width:93%;max-width:1240px;margin:20px auto}a{color:#08726b}#via{overflow:auto;max-height:60px} @media(max-width:800px){main{grid-template-columns:1fr}header span{display:none}}
 </style>
-<header><svg viewBox="0 0 40 40" fill="none" stroke="#67e1c7" stroke-width="3"><rect x="6" y="3" width="28" height="28" rx="7"/><path d="M6 18H34M20 4V18M12 30L6 38M28 30L34 38M11 24H16M24 24H29"/></svg><b>Korea Rail Studio</b><span>OpenBVE &nbsp; / &nbsp; 대한민국 철도 &nbsp; · &nbsp; 0.10</span></header>
+<header><svg viewBox="0 0 40 40" fill="none" stroke="#67e1c7" stroke-width="3"><rect x="6" y="3" width="28" height="28" rx="7"/><path d="M6 18H34M20 4V18M12 30L6 38M28 30L34 38M11 24H16M24 24H29"/></svg><b>Korea Rail Studio</b><span>OpenBVE &nbsp; / &nbsp; 대한민국 철도 &nbsp; · &nbsp; 0.11</span></header>
 <main><aside><h2>운행 구간</h2>
 <label>운행 유형<select id="pattern"><option value="">전국 자유 경로</option><optgroup label="서울 ↔ 수원 · 지도 운행 경로"><option value="regular">일반열차 · 무궁화호 기준</option><option value="local">1호선 완행</option><option value="express">1호선 천안급행 · 서울역 출발 계통</option><option value="ktx">KTX 수원 경유 · 하행</option></optgroup></select></label>
 <label>편성 길이 (m)<input id="trainLength" disabled type="number" value="200" min="10" max="500" step="1"></label>
@@ -32,12 +32,18 @@
 <label><input type="checkbox" id="sky" checked> 구름이 있는 낮 하늘</label>
 <label>방음벽<select id="screen"><option value="auto">지도 + 건물 밀집 구간 추정</option><option value="osm">지도에 표시된 구간만</option><option value="off">사용 안 함</option></select></label>
 <label><input type="checkbox" id="detail" checked> 선로변 설비·보행로·울타리·지도 수목</label>
-<label><input type="checkbox" id="slope"> 지표 고도로 구배 추정</label>
+<label><input type="checkbox" id="slope" checked> DEM 종단구배 · 터널과 교량 연결</label>
+<label><input type="checkbox" id="cant" checked> 곡률과 속도에 따른 캔트 추정</label>
 <label>제한속도 누락 시 적용값 (km/h)<input type="number" id="speed" value="80" min="10" max="400"></label>
 <small>표준궤 1,435 mm · 승강장 여유 폭 자동 확인<br>선로 형태와 시설물은 근사 모델입니다.</small></aside>
 <section><div class="row"><h2 id="title">노선 미리보기</h2><small>북쪽 ↑ &nbsp; · &nbsp; 25 m 간격</small></div>
 <canvas id="map" width="1600" height="680"></canvas>
 <div id="summary"></div><small id="via"></small>
+<div id="geometryPanel"><div class="row"><h2>선형과 종단면</h2><small id="fitError"></small></div>
+<canvas id="profilePlot" width="1440" height="390" style="height:auto;aspect-ratio:144/39;cursor:crosshair"></canvas>
+<small>회색 지표 · 민트색 추정 선로 · 주황색 캔트　|　가로띠는 터널(회청색)과 교량(하늘색)입니다.</small>
+<input id="profileAt" type="range" min="0" step="25" value="0" style="width:100%" aria-label="종단면 위치">
+<div id="geometryReadout" style="color:#185672;font-weight:bold"></div></div>
 <div id="layoutPanel"><div class="row"><h2>승강장 및 배선</h2><small id="trackStatus"></small></div>
 <canvas id="trackCanvas" width="1440" height="360" style="height:auto;aspect-ratio:4"></canvas>
 <input id="trackAt" aria-label="RouteViewer 위치" type="range" min="0" step="25" value="250">
@@ -51,6 +57,7 @@
 <script>
 const dataset=JSON.parse(fflate.strFromU8(fflate.gunzipSync(Uint8Array.from(atob('@@DATA'),v=>v.charCodeAt(0)))))
 @@ENGINE
+@@GEOMETRY
 @@LAYOUT
 @@STATION
 @@PATTERN
@@ -101,7 +108,7 @@ function refreshTracks(reset=false){
  const mapped=$('arrangement').value==='map'
  $('trackOptions').hidden=$('layoutPanel').hidden=!mapped
  if(!current)return
- if(!mapped){current.layout=null;return}
+ if(!mapped){current.layout=null;showGeometry(current);return}
  const width=Number($('width').value)
  current.layout=buildLayout(current,width,$('service').checked)
  current.layout.width=width
@@ -119,8 +126,9 @@ function refreshTracks(reset=false){
  $('trackStation').add(new Option(t.name+' · '+(current.pattern&&p.ref?p.ref.replaceAll(';','·')+'번 · ':'')+(p.count?p.kind+' '+p.count+'개'+(p.model==='estimate'?' (추정)':''):'승강장 생략')+' · '+(p.side?(p.side<0?'왼쪽':'오른쪽')+' 열림':'접면 미확인'),250+Math.round(t.s/25)*25))
  })
  $('clearance').textContent=skipped.length?'주행선과 승강장 접면 미확인 · '+skipped.join(', '):''
- layoutPreview(current);showContact()
+ layoutPreview(current);showContact();showGeometry(current)
 }
+for(const id of ['cant','slope','speed'])$(id).onchange=()=>{if(current)showGeometry(current)}
 for(const id of ['arrangement','width','service'])$(id).onchange=()=>{refreshTracks();draw()}
 $('trackAt').oninput=()=>{$('trackStation').selectedIndex=-1;layoutPreview(current);showContact()}
 $('trackStation').onchange=()=>{$('trackAt').value=$('trackStation').value;layoutPreview(current);showContact()}
@@ -211,7 +219,7 @@ $('save').onclick=async()=>{
  await new Promise(f=>setTimeout(f,45))
  try{
  const selected=new Set([...document.querySelectorAll('#stops input')].flatMap((v,i)=>v.checked?[i]:[]))
- const zip=generate(current,selected,{drive,roads:$('roads').checked,water:$('water').checked,sky:$('sky').checked,screen:$('screen').value,bed:$('bed').value,lite:$('lite').checked,dual:$('arrangement').value==='dual',layout:current.layout,scene:$('scene').checked,detail:$('detail').checked,slope:$('slope').checked,wire:$('wire').checked,speed:+$('speed').value})
+ const zip=generate(current,selected,{drive,roads:$('roads').checked,water:$('water').checked,sky:$('sky').checked,screen:$('screen').value,bed:$('bed').value,lite:$('lite').checked,cant:$('cant').checked,dual:$('arrangement').value==='dual',layout:current.layout,scene:$('scene').checked,detail:$('detail').checked,slope:$('slope').checked,wire:$('wire').checked,speed:+$('speed').value})
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([zip],{type:'application/zip'}));link.download='OpenBVE '+$('title').textContent+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),60000)
  $('result').textContent='ZIP 생성 완료 · 압축을 풀고 Railway → Route의 CSV와 별도 차량을 선택하세요.'
  }catch(e){$('result').textContent=e.message}

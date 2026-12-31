@@ -1,7 +1,7 @@
 """Run after exporting the Cheongpyeong–Chuncheon example."""
 import csv, re, zipfile
 from pathlib import Path
-with zipfile.ZipFile(Path('..')/'Cheongpyeong-Chuncheon-v010.zip') as z:
+with zipfile.ZipFile(Path('..')/'Cheongpyeong-Chuncheon-v011.zip') as z:
     def read(path):
         return z.read(path).decode('utf-8-sig')
     rows=list(csv.DictReader(read('structures.csv').splitlines()))
@@ -15,12 +15,12 @@ with zipfile.ZipFile(Path('..')/'Cheongpyeong-Chuncheon-v010.zip') as z:
     assert {'girder','truss','arch'} <= {r['model'] for r in rows}
     assert all(row['model']=='girder' for row in rows if row['model_source']=='OSM-beam')
     seen=set()
-    for name in z.namelist():
+    for name in z.NameToInfo:
         if '/Object/' not in name or not name.endswith('.csv'):continue
         mesh=read(name)
         assert not re.search('NaN|Infinity|undefined',mesh),name
         for tex in re.findall(r'LoadTexture,([^\r\n]+)',mesh):
-            assert name.rsplit('/',1)[0]+'/'+tex in z.namelist(), (name,tex)
+            assert name.rsplit('/',1)[0]+'/'+tex in z.NameToInfo, (name,tex)
             seen.add(tex)
     assert {'sand.png','lining.png','riprap.png','canopy0.png','forest.jpg'} <= seen
     print(len(rows),'blocks',len(seen),'textures')
