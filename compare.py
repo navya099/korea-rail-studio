@@ -4,7 +4,7 @@ import csv,io,zipfile,html
 root=Path('..')
 data={}
 for kind,label in [('regular','일반열차'),('local','1호선 완행'),('express','천안급행'),('ktx','KTX')]:
- with zipfile.ZipFile(root/f'Seoul-Suwon-{kind}-v011.zip') as z:
+ with zipfile.ZipFile(root/f'Seoul-Suwon-{kind}-v012.zip') as z:
   data[label]=list(csv.DictReader(io.StringIO(z.read('operation.csv').decode('utf-8-sig'))))
 doc="""<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>서울 → 수원 운행선 비교</title>
 <style>
@@ -14,7 +14,7 @@ th,td{padding:9px 16px;border-bottom:1px solid #dbe6eb}th{position:sticky;top:0;
 small{font-size:12px;display:block;font-weight:normal;opacity:.86}td{font-variant-numeric:tabular-nums;color:#00665e}td.pass{color:#718599}td.partial{background:#fff1da;color:#8f4800}tr:hover td{box-shadow:inset 0 0 0 1px #91beb9}
 @media print{div{overflow:visible;max-height:none}body{padding:0;font-size:11px}td,th{padding:3px 5px}small{font-size:10px}}
 </style>
-<b>KOREA RAIL STUDIO　/　0.11</b><h1>서울 → 수원 운행선 비교</h1>
+<b>KOREA RAIL STUDIO　/　0.12</b><h1>서울 → 수원 운행선 비교</h1>
 <p>하행 예제의 RouteViewer 정차 위치와 문 열림 방향입니다. 주황색 칸은 모형의 승강장 접면이 기본 편성보다 짧은 역입니다.</p>
 <div><table><thead><tr><th>역명</th>"""
 for label,rows in data.items():
@@ -31,4 +31,4 @@ for group in zip(*data.values(),strict=True):
   doc+=f'<td class="{r["fit"]}">{int(r["stop_m"]):,} m · {side}<small>{ref} / 접면 {r["usable_m"]} m</small></td>'
  doc+='</tr>'
 doc+='</tbody></table></div><p>승강장 번호는 지도 도형에 등록된 번호입니다. 각 면의 배정과 실제 운행 시각표는 확인되지 않았습니다. 위치는 노선별로 다릅니다.</p><small>© OpenStreetMap contributors · ODbL 1.0 · <a href="https://www.openstreetmap.org/copyright">데이터 출처</a></small></html>'
-(root/'Service-Comparison-v011.html').write_text(doc)
+(root/'Service-Comparison-v012.html').write_text(doc)

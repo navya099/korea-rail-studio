@@ -151,6 +151,7 @@ function buildLayout(r, width, service = true) {
     if (first.prev) continue;
     const chain = ++serial;
     for (let l = first; l; l = l.next) {
+      l.chain = chain;
       const { a, b, row, slope } = l;
       const clip1 = slope ? a.s + (-width - a.x) / slope : -Infinity;
       const clip2 = slope ? a.s + (width - a.x) / slope : Infinity;
@@ -219,6 +220,7 @@ function buildLayout(r, width, service = true) {
     }
   }
   refineParallel(blocks, r.list);
+  const turnouts = mapTurnouts(blocks, starts, ends, axis, degree);
   let active = new Map(),
     max = 0;
   for (const [i, b] of blocks.entries()) {
@@ -276,14 +278,14 @@ function buildLayout(r, width, service = true) {
       right,
     };
   });
-  return { blocks, max, stations, junctions: seen.size };
+  return { blocks, max, stations, turnouts, junctions: seen.size };
 }
 function adjacent(x, y, z, end, slab) {
   const panel = (l, r, h, H) => [
-    [cm(x + l), h, cm(z)],
-    [cm(x + r), H, cm(z)],
-    [cm(y + r), H, cm(end)],
-    [cm(y + l), h, cm(end)],
+    [+(x + l).toFixed(5), h, cm(z)],
+    [+(x + r).toFixed(5), H, cm(z)],
+    [+(y + r).toFixed(5), H, cm(end)],
+    [+(y + l).toFixed(5), h, cm(end)],
   ];
   let mesh = face(
     panel(-1.65, 1.65, -0.204, -0.204),
@@ -301,10 +303,10 @@ function adjacent(x, y, z, end, slab) {
       cm((end - z) / 2.5),
     );
     const a = s * 0.754;
-    mesh += face(panel(a - 0.038, a + 0.038, -0.004, -0.004), "202,210,214");
+    mesh += face(panel(a - 0.0365, a + 0.0365, -0.004, -0.004), "202,210,214");
     for (const q of [-1, 1])
       mesh += face(
-        panel(a + q * 0.038, a + q * 0.049, -0.004, -0.204),
+        panel(a + q * 0.0365, a + q * 0.049, -0.004, -0.204),
         "113,78,57",
       );
   }
@@ -378,6 +380,22 @@ function emitLayout(layout, opt, add, object, place, write, r) {
   const report = [
     "route_m,chain,rail_index,osm_way,service,start_x_m,end_x_m,length_m,extrapolated",
   ];
+  write("turnouts.csv", turnoutReport(layout.turnouts));
+  write(
+    "Railway/Object/" + opt.code + "/foundation.csv",
+    face(
+      [
+        [-1.5, -0.265, 0],
+        [1.5, -0.265, 0],
+        [1.5, -0.265, 25],
+        [-1.5, -0.265, 25],
+      ],
+      white,
+      "ballast",
+      1,
+      10,
+    ),
+  );
   const joints = ["route_m,lateral_m,osm_node_index"];
   write(
     "Railway/Object/" + opt.code + "/adjacent.csv",
@@ -410,30 +428,15 @@ function emitLayout(layout, opt, add, object, place, write, r) {
         add(
           s,
           (p.cont ? ".Rail " : ".RailStart ") +
-            [p.rail, p.x, 0, slab ? 3 : 2].join(";"),
+            [p.rail, p.x, 0, p.switches ? 4 : slab ? 3 : 2].join(";"),
         );
         if (!p.more) add(s + 25, ".RailEnd " + [p.rail, p.y, 0].join(";"));
-      } else mesh += adjacent(p.x, p.y, p.s - s, p.end - s, slab);
+      }
+      if (p.switches) mesh += pointwork(p, s, slab, opt.lite);
+      else if (!p.rail) mesh += adjacent(p.x, p.y, p.s - s, p.end - s, slab);
     }
     for (const p of b.joins) {
       joints.push([cm(p.s), cm(p.x), p.id].join(","));
-      const z = p.s - s;
-      if (!opt.lite) mesh += switchwork(p, p.link, z);
-      // Static switch motor, tie bar, and check rails at the shared node.
-      mesh +=
-        box(p.x - 1.3, -0.14, z - 0.075, 2.6, 0.06, 0.15, dark) +
-        box(p.x + 1.08, -0.18, z - 0.34, 0.43, 0.26, 0.68, grey) +
-        box(p.x + 1.1, 0.08, z - 0.22, 0.39, 0.03, 0.22, gold);
-      for (const q of [-1, 1])
-        mesh += box(
-          p.x + q * 0.625 - 0.026,
-          -0.12,
-          z - 1.65,
-          0.052,
-          0.108,
-          3.3,
-          "120,111,97",
-        );
     }
     if (mesh)
       place(
@@ -503,7 +506,7 @@ function layoutPreview(r) {
     for (const p of b.joins) {
       ctx.beginPath();
       ctx.arc(X(p.s), Y(p.x), 5.5, 0, 7);
-      ctx.fillStyle = "#ffbf65";
+      ctx.fillStyle = p.turnout ? "#ffbf65" : "#7693a2";
       ctx.fill();
     }
   }
@@ -514,6 +517,19 @@ function layoutPreview(r) {
     " m · " +
     (1 + b.parts.filter((p) => p.s <= at && p.end > at).length) +
     "선 · 진행 방향 →";
+  const near = layout.turnouts.filter((t) => Math.abs(t.s - at) <= 300);
+  if (near.length) {
+    const t = near.sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at))[0];
+    document.getElementById("trackStatus").textContent +=
+      " · ±300 m 분기기 " +
+      near.length +
+      "개 · 최근접 " +
+      Math.round(t.s) +
+      " m " +
+      (t.hand * t.dir > 0 ? "우" : "좌") +
+      t.number +
+      "번 추정";
+  }
 }
 // Separate decks on parallel bridges; the interval includes both block ends.
 function deckRanges(block, platformSide) {
@@ -537,100 +553,4 @@ function deckRanges(block, platformSide) {
     else groups.push([l, h]);
   }
   return groups;
-}
-
-// Tapered blades and crossing nose aligned with the diverging rail.
-function switchwork(p, l, z) {
-  const dir = l.a.id === p.id ? 1 : -1,
-    slope = l.slope * dir,
-    hand = Math.sign(slope);
-  if (Math.abs(slope) < 0.012 || Math.abs(slope) > 0.35) return "";
-  // Trace the measured diverging track through intermediate survey vertices.
-  const x = p.x,
-    toe = x + hand * 0.754;
-  let segment = l,
-    reach;
-  while (segment) {
-    const near = dir > 0 ? segment.a : segment.b,
-      far = dir > 0 ? segment.b : segment.a;
-    if ((near.s - p.s) * dir > 52) break;
-    if ((far.x - x) * hand >= 1.508 && segment.slope) {
-      reach =
-        (near.s + (x + hand * 1.508 - near.x) / segment.slope - p.s) * dir;
-      break;
-    }
-    segment = dir > 0 ? segment.next : segment.prev;
-  }
-  let mesh = "";
-  function blade(a, b, u, v, w, h) {
-    const q = (t, y, d) => [t, d, z + dir * y];
-    const A = q(a - w, u, 0.006),
-      B = q(a + w, u, 0.006),
-      C = q(b + h, v, 0.006),
-      D = q(b - h, v, 0.006);
-    mesh +=
-      quads([[A, B, C, D]], "193,188,173") +
-      quads(
-        [
-          [A, D, q(b - h, v, -0.117), q(a - w, u, -0.117)],
-          [B, C, q(b + h, v, -0.117), q(a + w, u, -0.117)],
-        ],
-        "99,79,63",
-      );
-  }
-  const len = Math.min(6, 0.46 / Math.abs(slope));
-  for (const side of [-1, 1]) {
-    const start = x + side * 0.692;
-    blade(start, start + slope * len * 0.54, 0, len, 0.006, 0.035);
-  }
-  for (let i = 0; i < 5; i++)
-    mesh += box(
-      x - 1.09,
-      -0.169,
-      z + dir * (i * 0.61),
-      2.18,
-      0.042,
-      0.215,
-      "75,70,62",
-    );
-  mesh += box(x + 1.13, 0.11, z - 0.19, 0.31, 0.037, 0.15, dark);
-  for (const d of [-0.24, 0.22])
-    mesh += box(x + 1.14, 0.08, z + d, 0.31, 0.035, 0.035, dark);
-  if (reach > 3 && reach < 52) {
-    const angle = dir * segment.slope;
-    for (const k of [0, angle]) {
-      blade(toe, toe + k * 1.85, reach, reach + 1.85, 0.007, 0.037);
-      const edge = toe + (k ? 1 : -1) * hand * 0.102;
-      blade(edge - k * 1.9, edge, reach - 1.9, reach, 0.035, 0.035);
-      const guard = k ? toe + hand * 1.38 : x - hand * 0.63;
-      blade(
-        guard - k * 1.8,
-        guard + k * 1.8,
-        reach - 1.8,
-        reach + 1.8,
-        0.034,
-        0.034,
-      );
-      for (const d of [-1, 1])
-        blade(
-          guard + d * k * 1.8,
-          guard + d * k * 2.22 + (k ? -1 : 1) * hand * 0.1,
-          reach + d * 1.8,
-          reach + d * 2.22,
-          0.034,
-          0.034,
-        );
-    }
-    for (let i = -3; i <= 3; i++)
-      mesh += box(
-        x - 1.43 + Math.min(0, 1.55 * hand),
-        -0.195,
-        z + dir * (reach + i * 0.58),
-        4.41,
-        0.045,
-        0.19,
-        "99,89,80",
-      );
-  }
-  return mesh;
 }

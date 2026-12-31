@@ -1,7 +1,7 @@
 """Run after exporting the Cheongpyeong–Chuncheon example."""
 import csv, re, zipfile
 from pathlib import Path
-with zipfile.ZipFile(Path('..')/'Cheongpyeong-Chuncheon-v011.zip') as z:
+with zipfile.ZipFile(Path('..')/'Cheongpyeong-Chuncheon-v012.zip') as z:
     def read(path):
         return z.read(path).decode('utf-8-sig')
     rows=list(csv.DictReader(read('structures.csv').splitlines()))

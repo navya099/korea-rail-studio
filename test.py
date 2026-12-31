@@ -19,9 +19,9 @@ with sync_playwright() as pw:
   if i==0:
    page.select_option('#trackStation',value='2975')
    assert '16선' in page.inner_text('#trackStatus')
-   page.locator('#layoutPanel').screenshot(path='../v011-FreePlan.png')
+   page.locator('#layoutPanel').screenshot(path='../v012-FreePlan.png')
   with page.expect_download() as dl:page.click('#save')
-  path=['../Seoul-Suwon-v011.zip','../Gangnam-Jamsil-v011.zip'][i]
+  path=['../Seoul-Suwon-v012.zip','../Gangnam-Jamsil-v012.zip'][i]
   dl.value.save_as(path)
   z=zipfile.ZipFile(path);assert not z.testzip()
   route=z.read(next(x for x in z.NameToInfo if '/Route/' in x)).decode('utf-8-sig')
@@ -29,7 +29,7 @@ with sync_playwright() as pw:
   for ref in refs:assert 'Railway/Object/'+ref.replace(chr(92),'/') in z.NameToInfo
   print(len(refs),route.count('.Stop '),len(route),route[route.index('With Track'):][:400])
   assert route.count('.Stop ')==[23,2][i]
-  assert max(map(int,re.findall(r'\.FreeObj 0;(\d+)',route)))==len(refs)-6
+  assert max(map(int,re.findall(r'\.FreeObj 0;(\d+)',route)))==len(refs)-7
   active=set()
   for line in route.split('With Track')[1].splitlines():
    for cmd,idx in re.findall(r'\.(RailStart|RailEnd|Rail) (\d+);',line):
@@ -109,7 +109,7 @@ with sync_playwright() as pw:
  print(page.inner_text('#msg'),page.inner_text('#summary'),flush=True)
  assert page.is_enabled('#save')
  with page.expect_download() as dl:page.click('#save')
- dl.value.save_as('../Cheongpyeong-Chuncheon-v011.zip')
+ dl.value.save_as('../Cheongpyeong-Chuncheon-v012.zip')
  with zipfile.ZipFile(dl.value.path()) as z:
   assert not z.testzip()
   panels=[z.read(k) for k in z.NameToInfo if '/map' in k]

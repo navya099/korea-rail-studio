@@ -105,6 +105,23 @@ function railModel(slab, lite) {
         );
       continue;
     }
+    // Recessed overlap below the head bridges the outside of the joint
+    // between successive 25 m chords on tight curves.
+    for (const [y, w, color] of [
+      [-0.002, 0.035, "184,189,188"],
+      [-0.16, 0.074, "111,76,58"],
+    ])
+      mesh += quads(
+        [
+          [
+            [c - w, y, -0.16],
+            [c + w, y, -0.16],
+            [c + w, y, 0.04],
+            [c - w, y, 0.04],
+          ],
+        ],
+        color,
+      );
     const section = [
       [0.0365, 0],
       [0.0365, -0.042],

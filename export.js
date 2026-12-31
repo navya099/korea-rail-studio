@@ -967,7 +967,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.11 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.12 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky
@@ -985,6 +985,7 @@ function generate(r, selected, opt) {
       ? [
           ".Rail(2) " + code + "\\adjacent.csv",
           ".Rail(3) " + code + "\\adjSlab.csv",
+          ".Rail(4) " + code + "\\foundation.csv",
         ]
       : []),
     ".Ground(0) " + code + "\\ground.csv",
