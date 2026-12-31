@@ -1,4 +1,4 @@
-function face(vertices, color, texture = "") {
+function face(vertices, color, texture = "", u = 1, v = 1) {
   return (
     [
       "CreateMeshBuilder",
@@ -9,9 +9,9 @@ function face(vertices, color, texture = "") {
         ? [
             "GenerateNormals",
             "LoadTexture," + texture + ".png",
-            "SetTextureCoordinates,0,0,1",
-            "SetTextureCoordinates,1,1,1",
-            "SetTextureCoordinates,2,1,0",
+            "SetTextureCoordinates,0,0," + v,
+            "SetTextureCoordinates,1," + u + "," + v,
+            "SetTextureCoordinates,2," + u + ",0",
             "SetTextureCoordinates,3,0,0",
           ]
         : []),
@@ -119,6 +119,18 @@ function generate(r, selected, opt) {
   for (const x of [-0.7175, 0.7175])
     track += box(x - 0.037, -0.12, 0, 0.074, 0.12, 25, "181,190,196");
   write(folder + "rail.csv", track);
+  function noise(seed) {
+    return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  }
+  files[folder + "field.png"] = texture((g) => {
+    const rnd = noise(775);
+    g.fillStyle = "#85875c";
+    g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 24000; i++) {
+      g.fillStyle = ["#475b3045", "#dcc28a40", "#4d602c4f", "#a697655c"][i % 4];
+      g.fillRect(rnd() * 512, rnd() * 256, rnd() * 9 + 1, rnd() * 5 + 1);
+    }
+  });
   write(
     folder + "ground.csv",
     face(
@@ -128,7 +140,10 @@ function generate(r, selected, opt) {
         [800, 0, 25],
         [-800, 0, 25],
       ],
-      "114,133,90",
+      white,
+      "field",
+      40,
+      1,
     ),
   );
   const right = opt.dual ? 7.5 : 3.5;
@@ -181,20 +196,124 @@ function generate(r, selected, opt) {
       box(-2, 1.1, 0, 0.25, 0.015, 25, gold) +
       box(-5.4, 1.1, 0, 0.24, 3.4, 0.24, grey) +
       box(-7, 4.5, 0, 5, 0.22, 25, "57,89,130") +
-      box(-3.2, 4.41, 1, 0.18, 0.09, 21, white),
+      box(-3.2, 4.41, 1, 0.18, 0.09, 21, white) +
+      box(-5.4, 1.46, 7, 0.56, 0.09, 3.4, "56,109,147") +
+      box(-5.4, 1.55, 7, 0.08, 0.46, 3.4, "56,109,147") +
+      box(-5.25, 1.1, 7.2, 0.2, 0.36, 0.12, dark) +
+      box(-5.25, 1.1, 10, 0.2, 0.36, 0.12, dark) +
+      box(-5.4, 1.1, 12.5, 0.24, 3.4, 0.24, grey) +
+      box(-6.9, 4.25, 12.5, 4.7, 0.25, 0.24, grey) +
+      box(-6.9, 4.25, 0, 4.7, 0.25, 0.24, grey) +
+      box(-2.12, 4.53, 0, 0.14, 0.08, 25, white),
   );
-  const tree = object(
-    "tree",
-    () =>
-      box(-0.2, -0.5, 0, 0.4, 4, 0.4, "101,76,54") +
-      box(-1.7, 2, -1.7, 3.4, 3.5, 3.4, "51,100,62") +
-      box(-1, 5, -1, 2, 1.6, 2, "77,129,70"),
-  );
+
+  const urban = new Set();
+  for (const b of r.buildings)
+    if (Math.abs(b.x) < 105) {
+      const k = Math.round(b.s / 25);
+      for (let j = k - 2; j <= k + 2; j++) urban.add(j);
+    }
+  function verge(city) {
+    let mesh = "";
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? -8 : opt.dual ? 12 : 8;
+      // Ballast shoulder, drainage channel and a maintenance path.
+      const strip = (a, b, y, tex, repeats) =>
+        face(
+          [
+            [x + side * a, y, 0],
+            [x + side * b, y, 0],
+            [x + side * b, y, 25],
+            [x + side * a, y, 25],
+          ],
+          white,
+          tex,
+          1,
+          repeats,
+        );
+      mesh += strip(-6.4, -2, -0.455, "ballast", 9);
+      mesh += box(x - side * 2 - 0.12, -0.46, 0, 0.24, 0.14, 25, grey);
+      mesh += box(x - side * 1.7 - 0.1, -0.46, 0, 0.2, 0.14, 25, grey);
+      mesh += strip(-1.6, 0, -0.445, "ballast", 14);
+      if (city) {
+        mesh += box(x - 0.13, -0.56, 0, 0.26, 0.62, 25, "148,144,134");
+        for (let z = 0; z < 25; z += 5)
+          mesh += box(x - 0.06, 0, z, 0.12, 1.45, 0.12, dark);
+        for (let y of [0.42, 0.92, 1.4])
+          mesh += box(x - 0.04, y, 0, 0.08, 0.07, 25, dark);
+        mesh += box(
+          side < 0 ? x - 3.2 : x + 0.14,
+          -0.55,
+          0,
+          3,
+          0.16,
+          25,
+          "157,154,145",
+        );
+      }
+    }
+    return mesh;
+  }
+  function grove(variant) {
+    const key = "leaves" + variant;
+    files[folder + key + ".png"] = texture((g) => {
+      let rnd = noise(510 + variant * 137);
+      g.fillStyle = "#ff00ff";
+      g.fillRect(0, 0, 512, 256);
+      g.fillStyle = "#504637";
+      g.fillRect(249, 90, 14, 166);
+      const colors = [
+        ["#243e2b", "#3d6338", "#618344", "#89a256"],
+        ["#39442b", "#5b7136", "#829344", "#aab65b"],
+      ][variant];
+      for (let i = 0; i < 3800; i++) {
+        const a = rnd() * Math.PI * 2,
+          r = Math.sqrt(rnd()),
+          x = 256 + 200 * r * Math.cos(a),
+          y = 102 + 84 * r * Math.sin(a);
+        g.fillStyle =
+          colors[clamp(Math.floor(rnd() * 2.5 + (180 - y) / 95), 0, 3)];
+        g.fillRect(
+          Math.round(x),
+          Math.round(y),
+          8 + Math.floor(rnd() * 21),
+          4 + Math.floor(rnd() * 9),
+        );
+      }
+    });
+    let m = "";
+    for (const [x, z, h] of [
+      [0, 4, 6],
+      [1, 11, 8],
+      [-0.5, 18, 5],
+    ]) {
+      for (const k of [-1, 1]) {
+        const d = h * 0.36;
+        m +=
+          face(
+            [
+              [x - d, -0.55, z - d * k],
+              [x + d, -0.55, z + d * k],
+              [x + d, h, z + d * k],
+              [x - d, h, z - d * k],
+            ],
+            white,
+            key,
+          ) + "SetDecalTransparentColor,255,0,255\r\n";
+      }
+    }
+    return m;
+  }
+  const cabinet = () =>
+    box(-0.65, -0.5, 0, 1.3, 0.28, 0.8, grey) +
+    box(-0.56, -0.22, 0.08, 1.12, 1.35, 0.64, "201,206,198") +
+    box(-0.62, 1.13, 0, 1.24, 0.09, 0.8, dark) +
+    box(-0.02, -0.2, 0.065, 0.04, 1.3, 0.025, dark);
   const offset = 250;
   add(0, ".RailType 0;0");
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
   add(0, ".Ground 0");
-  add(0, ".Height 0.5");
+  if (r.path[0].w[1] !== 2) add(0, ".Height 0.5");
   let lastLimit = 0,
     clipped = 0;
   const report = [
@@ -241,11 +360,29 @@ function generate(r, selected, opt) {
     if (type === 1) place(s, stopZone ? hall : tunnel);
     if (type === 2) {
       place(s, bridge);
+      if (i > 0 && r.path[i - 1]?.w[1] !== 2 && r.path[i - 2]?.w[1] !== 2)
+        add(s - 25, ".Height 0.5");
       add(s, ".Height 10");
     } else if (r.path[i - 1]?.w[1] === 2) add(s, ".Height 0.5");
     if (opt.wire) {
       place(s, wire);
       if (i % 2 === 0 && !stopZone && type !== 1) place(s, post);
+    }
+    if (opt.detail && type === 0) {
+      const city = urban.has(i) || stopZone;
+      place(
+        s,
+        object(city ? "urban" : "rural", () => verge(city)),
+      );
+      if (!stopZone && i % 8 === 0) place(s, object("cabinet", cabinet), -5);
+      if (!stopZone && (!city || i % 3 === 0)) {
+        const variant = Math.abs(i) % 2;
+        place(
+          s,
+          object("grove" + variant, () => grove(variant)),
+          i % 3 === 0 ? -12 : opt.dual ? 15 : 11,
+        );
+      }
     }
     if (opt.scene && type !== 1) {
       for (const side of [-1, 1]) {
@@ -266,24 +403,49 @@ function generate(r, selected, opt) {
               ),
             ),
           );
-        if (!type && h > 10 && i % 3 === 0)
-          place(s, tree, side * (13 + Math.abs((i * 17) % 36)));
       }
     }
   }
   if (opt.scene) {
-    for (let style = 0; style < 3; style++)
+    for (let style = 0; style < 5; style++) {
       files[folder + "wall" + style + ".png"] = texture((g) => {
-        g.fillStyle = ["#bda991", "#bbc3c7", "#ddd9cb"][style];
+        const rnd = noise(711 + style);
+        g.fillStyle = ["#bc9b85", "#b9c3c3", "#dfd6c5", "#889eab", "#cfc6b6"][
+          style
+        ];
         g.fillRect(0, 0, 512, 256);
-        for (let i = 0; i < 8; i++)
-          for (let j = 0; j < 5; j++) {
-            g.fillStyle = (i + j * 3) % 7 ? "#486176" : "#8497a5";
-            g.fillRect(i * 64 + 6, j * 51 + 6, 49, 31);
-            g.fillStyle = "#c4c8c6";
-            g.fillRect(i * 64 + 30, j * 51 + 6, 2, 31);
+        const glass = style === 3;
+        for (let j = 0; j < 2; j++) {
+          const y = j * 128;
+          g.fillStyle = "#25354655";
+          g.fillRect(0, y, 512, 5);
+          g.fillStyle = "#ffffff77";
+          g.fillRect(0, y + 5, 512, 3);
+          for (let i = 0; i < 4; i++) {
+            const x = i * 128 + (glass ? 3 : 17),
+              w = glass ? 122 : 94,
+              h = glass ? 107 : 71,
+              t = y + (glass ? 12 : 27);
+            g.fillStyle = "#edf1e7";
+            g.fillRect(x - 3, t - 3, w + 6, h + 7);
+            let grad = g.createLinearGradient(0, t, 0, t + h);
+            grad.addColorStop(0, rnd() < 0.4 ? "#405668" : "#617c8b");
+            grad.addColorStop(1, rnd() < 0.3 ? "#9aabad" : "#344a59");
+            g.fillStyle = grad;
+            g.fillRect(x, t, w, h);
+            if (rnd() < 0.32) {
+              g.fillStyle = "#d3cebb";
+              g.fillRect(x, t, w / 2, 12 + rnd() * 40);
+            }
+            g.fillStyle = "#b8c3bf";
+            g.fillRect(x + w / 2 - 2, t, 4, h);
+            g.fillRect(x, t + h * 0.72, w, 3);
+            g.fillStyle = "#25354377";
+            g.fillRect(x - 3, t + h + 4, w + 6, 5);
           }
+        }
       });
+    }
     for (const { s, x, v } of r.buildings) {
       let w = clamp(Math.round(v[2] / 5) * 5, 5, Math.min(40, Math.abs(x) - 8)),
         d = clamp(Math.round(v[3] / 5) * 5, 5, 35),
@@ -292,14 +454,35 @@ function generate(r, selected, opt) {
           4,
           120,
         ),
-        style = Math.abs(x) % 3;
+        style = (Math.abs(x) + s) % 5;
       place(
         s + offset,
         object("b" + [w, d, h, style].join("_"), () => {
-          let mesh = box(-w / 2, -1, -d / 2, w, h + 1, d, grey);
+          let mesh =
+            box(-w / 2, -1, -d / 2, w, 1, d, "128,125,117") +
+            box(
+              -w / 2 - 0.1,
+              h,
+              -d / 2 - 0.1,
+              w + 0.2,
+              0.28,
+              d + 0.2,
+              "151,161,157",
+            );
+          if (w >= 10 && d >= 10)
+            mesh += box(
+              -w * 0.24,
+              h + 0.28,
+              -d * 0.2,
+              3,
+              2.2,
+              4,
+              "204,202,188",
+            );
+
           for (let side of [-1, 1]) {
-            let a = side * (w / 2 + 0.02),
-              b = side * (d / 2 + 0.02);
+            let a = side * (w / 2),
+              b = side * (d / 2);
             mesh +=
               face(
                 [
@@ -310,6 +493,8 @@ function generate(r, selected, opt) {
                 ],
                 white,
                 "wall" + style,
+                Math.round(d / 3.2) / 4,
+                h / 8,
               ) +
               face(
                 [
@@ -320,6 +505,8 @@ function generate(r, selected, opt) {
                 ],
                 white,
                 "wall" + style,
+                Math.round(w / 3.2) / 4,
+                h / 8,
               );
           }
           return mesh;
@@ -374,7 +561,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.2 / © OpenStreetMap contributors",
     ".Gauge 1435",
     "With Structure",
     ".Rail(0) " + code + "\\rail.csv",

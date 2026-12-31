@@ -151,8 +151,16 @@ function route(start, end, prefer) {
     const o = nearest(v, 210);
     if (!o || o.w[1] === 1) continue;
     const x = dx(o.p, v) * Math.cos(o.angle) - dy(o.p, v) * Math.sin(o.angle);
-    if (Math.abs(x) > 17 && v[2] >= 4 && v[3] >= 4)
-      buildings.push({ s: o.s, x: Math.round(x), v });
+    if (Math.abs(x) > 17 && v[2] >= 4 && v[3] >= 4) {
+      // Retain the along-track displacement inside each sampling interval.
+      const z = dx(o.p, v) * Math.sin(o.angle) + dy(o.p, v) * Math.cos(o.angle);
+      if (Math.abs(z) < 26)
+        buildings.push({
+          s: clamp(Math.round(o.s + z), 0, Math.round(len)),
+          x: Math.round(x),
+          v,
+        });
+    }
   }
   return { path, list, buildings, len: Math.round(len) };
 }
