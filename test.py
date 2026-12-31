@@ -1,19 +1,22 @@
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import zipfile,re
+def get_map(z,objects,i):
+ return z.read(next(k for k in objects if k.endswith('/map'+str(i)+'.csv')))
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  page=browser.new_page()
  page.on('pageerror',lambda e:print(e,flush=True))
+ page.set_default_timeout(90000)
  page.set_content(Path('Rail.html').read_text())
  print(page.inner_text('body')[:550],flush=True)
- page.set_default_timeout(12000)
+ page.set_default_timeout(90000)
  for i in range(2):
   if i:
    page.select_option('#line',label='서울지하철 2호선')
    page.fill('#from','강남');page.fill('#to','잠실');page.click('#find');page.click('#toggle')
   with page.expect_download() as dl:page.click('#save')
-  path=['../Seoul-Suwon-v03.zip','../Gangnam-Jamsil-v03.zip'][i]
+  path=['../Seoul-Suwon-v04.zip','../Gangnam-Jamsil-v04.zip'][i]
   dl.value.save_as(path)
   z=zipfile.ZipFile(path);assert not z.testzip()
   route=z.read(next(x for x in z.namelist() if '/Route/' in x)).decode('utf-8-sig')
@@ -34,6 +37,13 @@ with sync_playwright() as pw:
   assert ('grove0.csv' in route)==(i==0)
   if i==0:
    assert 'SetTextureCoordinates,0,0,4\r' in z.read(next(k for k in objects if '_32_' in k and '/b' in k)).decode()
+   assert 'screenL.csv' in route and '.Background(0)' in route
+   assert 'sky.jpg' in route
+   assert b'river.jpg' in get_map(z,objects,170)
+   page.uncheck('#roads')
+   page.uncheck('#water')
+   page.uncheck('#sky')
+   page.select_option('#screen',value='off')
    page.check('#lite')
    page.uncheck('#dual')
    page.uncheck('#wire')
@@ -46,6 +56,11 @@ with sync_playwright() as pw:
     csv=lite.read(next(k for k in lite.namelist() if '/Route/' in k)).decode()
     assert '.RailType 0;1' in csv and '.RailType 1;' not in csv and 'span0.csv' not in csv
     assert len(lite.read(next(k for k in lite.namelist() if k.endswith('/rail.csv'))))<len(z.read(next(k for k in objects if k.endswith('/rail.csv'))))
+    assert 'screenL.csv' not in csv and '.Background(' not in csv and 'map1.csv' not in csv
+   page.check('#roads')
+   page.check('#water')
+   page.check('#sky')
+   page.select_option('#screen',value='auto')
    page.uncheck('#lite')
    page.check('#dual')
    page.check('#wire')
@@ -67,3 +82,16 @@ with sync_playwright() as pw:
     vertices=re.findall(r'AddVertex,([^,]+),([^,]+),([^\r]+)\r',get(prefix+str(j)))
     return {(round(float(a),4),round(float(b),4)) for a,b,c in vertices if float(c)==z and abs(float(b)-5.2)<.012}
    assert ends(j,25)==ends((j+1)%4,0) and len(ends(j,25))==8
+
+ page.select_option('#line',label='경춘선')
+ page.fill('#from','청평');page.fill('#to','춘천');page.click('#find')
+ print(page.inner_text('#msg'),page.inner_text('#summary'),flush=True)
+ assert page.is_enabled('#save')
+ with page.expect_download() as dl:page.click('#save')
+ dl.value.save_as('../Cheongpyeong-Chuncheon-v04.zip')
+ with zipfile.ZipFile(dl.value.path()) as z:
+  assert not z.testzip()
+  panels=[z.read(k) for k in z.namelist() if '/map' in k]
+  for name in (b'forest.jpg',b'asphalt',b'river.jpg'):
+   print(name,sum(name in b for b in panels))
+   assert any(name in b for b in panels)

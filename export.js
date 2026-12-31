@@ -57,17 +57,6 @@ function texture(draw) {
     v.charCodeAt(0),
   );
 }
-function hill(o, side) {
-  const x = o.p[0] + (side * 650 * Math.cos(o.angle)) / 90000,
-    y = o.p[1] - (side * 650 * Math.sin(o.angle)) / 111132;
-  const a = ((x + 180) / 360) * 256,
-    b = ((1 - Math.asinh(Math.tan((y * Math.PI) / 180)) / Math.PI) / 2) * 256;
-  const z =
-    dataset[5][Math.floor(a) * 256 + Math.floor(b)]?.[
-      Math.floor((b % 1) * 256) * 256 + Math.floor((a % 1) * 256)
-    ];
-  return clamp(Math.round((z - o.p[2]) / 10) || 0, 0, 60) * 10;
-}
 function generate(r, selected, opt) {
   const files = {},
     ids = new Map(),
@@ -106,20 +95,34 @@ function generate(r, selected, opt) {
       g.fillRect(rnd() * 512, rnd() * 256, rnd() * 9 + 1, rnd() * 5 + 1);
     }
   });
+  // Cover track-block seams below the running surface without obscuring water.
+  const underlay = face(
+    [
+      [-1100, -12, -135],
+      [1100, -12, -135],
+      [1100, -12, 160],
+      [-1100, -12, 160],
+    ],
+    white,
+    "field",
+    55,
+    12,
+  );
   write(
     folder + "ground.csv",
-    face(
-      [
-        [-800, 0, 0],
-        [800, 0, 0],
-        [800, 0, 25],
-        [-800, 0, 25],
-      ],
-      white,
-      "field",
-      40,
-      1,
-    ),
+    underlay +
+      face(
+        [
+          [-800, 0, 0],
+          [800, 0, 0],
+          [800, 0, 25],
+          [-800, 0, 25],
+        ],
+        white,
+        "field",
+        40,
+        1,
+      ),
   );
   const right = opt.dual ? 7.5 : 3.5;
   const tunnel = object(
@@ -271,6 +274,11 @@ function generate(r, selected, opt) {
     box(-0.62, 1.13, 0, 1.24, 0.09, 0.8, dark) +
     box(-0.02, -0.2, 0.065, 0.04, 1.3, 0.025, dark);
   const offset = 250;
+  if (opt.sky) {
+    add(0, ".Back 0");
+  }
+  const details = landscape(r, opt, place, object, offset);
+  write("landscape.csv", details.join("\r\n"));
   let lastRail = -1;
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
   add(0, ".Ground 0");
@@ -365,27 +373,6 @@ function generate(r, selected, opt) {
           object("grove" + variant, () => grove(variant)),
           i % 3 === 0 ? -12 : opt.dual ? 15 : 11,
         );
-      }
-    }
-    if (opt.scene && type !== 1) {
-      for (const side of [-1, 1]) {
-        const h = hill(o, side),
-          end = hill(r.path[i + 1] || o, side);
-        if (h || end)
-          place(
-            s,
-            object("hill" + [side, h, end].join("_"), () =>
-              face(
-                [
-                  [side * 170, -1, 0],
-                  [side * 650, h, 0],
-                  [side * 650, end, 25],
-                  [side * 170, -1, 25],
-                ],
-                "76,109,78",
-              ),
-            ),
-          );
       }
     }
   }
@@ -544,8 +531,16 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.3 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.4 / © OpenStreetMap contributors",
     ".Gauge 1435",
+    ...(opt.sky
+      ? [
+          "With Texture",
+          ".Background(0) " + code + "\\sky.jpg",
+          ".Background(0).X 1",
+          ".Background(0).Aspect 0",
+        ]
+      : []),
     "With Structure",
     ".Rail(0) " + code + "\\rail.csv",
     ".Rail(1) " + code + "\\concrete.csv",

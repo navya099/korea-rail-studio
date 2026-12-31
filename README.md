@@ -1,8 +1,8 @@
-# Korea Rail Studio 0.3 한국어 사용 안내
+# Korea Rail Studio 0.4 한국어 사용 안내
 
 ## 시작하기
 
-1. Windows 10/11 x64에서 KoreaRailStudio-v03.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
+1. Windows 10/11 x64에서 KoreaRailStudio-v04.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
 2. 첫 화면에서 서울 · 경부선 → 수원 · 경부선을 확인합니다. 다른 구간은 우선 경유 노선을 고르고 두 입력란에 역 이름을 입력해 목록에서 선택한 뒤 ‘경로 찾기’를 누릅니다. 예를 들어 서울지하철 2호선에서 강남 → 잠실을 선택할 수 있습니다. 우선 노선은 탐색 비용을 낮춥니다. 다른 선로도 경유할 수 있으므로 결과를 확인하세요.
 3. 역 자료가 없으면 ‘노선 양 끝 추정’을 누릅니다. 해당 명칭의 연결된 긴 구간에 가상 A, B역을 둡니다. 지선, 순환선 전체나 공식 기종점을 보장하지 않습니다. 100 m 미만 구간은 지원하지 않습니다.
 4. 정차역과 옵션을 조정하고 ‘OpenBVE 노선 ZIP 저장’을 누릅니다. 체크 해제한 중간역의 승강장은 남아 있습니다. 긴 구간은 다운로드 시작까지 시간이 걸립니다.
@@ -12,17 +12,17 @@
 
 - Geofabrik 대한민국 261229 OSM 추출본 기반. 선로 구간 15,859개, 역명과 선로 명칭 조합 1,497개, 인근 건물 203,103개를 포함합니다. OSM의 214개 선로 명칭에는 중복, 별칭, 미분류, 시설 연결선이 포함됩니다. 차고지·측선·일부 인입선은 제외했습니다. 국내 모든 영업 노선을 수록한 공식 목록이 아닙니다.
 - 선로를 양방향으로 탐색합니다. 방향별 운행 규칙, 분기기, 통과 가능 여부, 폐선 여부를 검증하지 않습니다. 가까운 역과 다른 승강장이 잘못 매칭되거나 누락될 수 있습니다. 25 m마다 선형을 근사하고 최소 곡선 반경 100 m로 제한합니다. 실제와 다르게 휘거나 이음새가 벌어질 수 있습니다.
-- 지표 DEM은 약 500 m 해상도입니다. 선택 구배는 약 1 km의 고도 차를 ±25‰로 제한하고 역, 터널, 교량에서 0으로 둡니다. 실제 종단면이 아닙니다. 제한속도는 OSM 숫자 태그 또는 입력한 기본값입니다. 자동 신호와 실제 시각표는 없습니다.
+- 구배용 DEM은 약 500 m, 주변 산지용 DEM은 약 60 m 간격입니다. 선택 구배는 약 1 km의 고도 차를 ±25‰로 제한하고 역, 터널, 교량에서 0으로 둡니다. 실제 종단면이 아닙니다. 제한속도는 OSM 숫자 태그 또는 입력한 기본값입니다. 자동 신호와 실제 시각표는 없습니다.
 - 지상 건물은 지도상의 중심과 외접 크기, 층수 등을 활용한 단순 모델입니다. 누락된 높이는 추정합니다. 외벽, 역, 터널, 고가, 나무, 병행선, 전차선은 공통 모형입니다. 사진 기반 외관, 실제 선로 수, 특수 궤도 및 모노레일 구조는 재현하지 않습니다. 일부 물체가 겹칠 수 있습니다.
 - Linux Chromium에서 생성 및 ZIP 참조를 검사했습니다. Windows 실행과 OpenBVE 주행은 미검증입니다. 실제 철도 운전이나 안전 판단에 사용하지 마세요.
 
 ## 출처 및 재빌드
 
 © OpenStreetMap contributors · https://www.openstreetmap.org/copyright · https://download.geofabrik.de/asia/south-korea.html
-파생 철도·건물 데이터는 ODbL 1.0 조건으로 제공합니다. https://opendatacommons.org/licenses/odbl/1-0/
+파생 철도·건물·도로·수계·방음벽 데이터는 ODbL 1.0 조건으로 제공합니다. https://opendatacommons.org/licenses/odbl/1-0/
 network.gz는 gzip JSON 배열이며 좌표와 DEM 고도, 선로 명칭, 선로 구간, 역, 건물, DEM 타일 순입니다. 고도 자료 출처는 TERRAIN.txt, fflate 0.8.2 라이선스는 LICENSE-fflate에 포함합니다. 배포 시 출처와 해당 라이선스를 함께 유지하세요.
 
-소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v03.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
+소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v04.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
 
 내장 DB를 갱신하려면 osmium, scipy, numpy, pillow를 설치한 뒤 python extract.py south-korea.osm.pbf, python scenery.py south-korea.osm.pbf, python terrain.py 순으로 실행하고 terrain.gz를 network.gz로 바꿉니다. 이후 다시 빌드합니다. 지형 다운로드에는 네트워크가 필요합니다.
 
@@ -43,3 +43,13 @@ network.gz는 gzip JSON 배열이며 좌표와 DEM 고도, 선로 명칭, 선로
 - 성능이 낮으면 ‘경량 모드’를 켜고 다시 생성하세요. 레일 단면을 단순화하고 돌출 체결구와 일부 애자를 생략하며 조가선 분할 수를 줄입니다. 프레임 향상 폭은 측정하지 않았습니다.
 - 두 미리보기는 서울~수원 ZIP의 CSV와 이미지로 구성한 직선 시험 장면을 Blender에서 렌더링했습니다. 실제 노선의 특정 위치나 RouteViewer 화면이 아닙니다. OpenBVE의 조명과 질감은 다르게 보일 수 있습니다.
 - assets의 JPG는 재빌드 시 그대로 사용할 수 있습니다. 재생성은 numpy, scipy, pillow를 설치하고 python materials.py를 실행합니다. 샘플 ZIP을 생성한 뒤 Blender 4.3에서 blender -b -P preview.py로 미리보기를 만듭니다.
+
+## 0.4 지도 기반 주변 환경
+
+- 기존 ZIP에는 자동 적용되지 않습니다. 0.4에서 다시 생성해 주세요. Windows 실행 파일과 Rail.html은 동일한 데이터와 코드를 내장하며 오프라인으로 동작합니다.
+- 지도 도로와 차선을 켜면 OpenStreetMap 도로 중심선을 따라 포장면을 만듭니다. 도로 폭은 차로 수 또는 도로 등급을 사용합니다. 검색 반경은 선로에서 약 190 m이고 경량 모드에서는 100 m입니다. 차선 도색, 교각, 고가 높이는 추정값입니다. 입체 교차와 접속부가 어긋나거나 길이 끊길 수 있습니다.
+- 하천과 수면은 지도에 기록된 수역 경계와 하천 중심선을 사용합니다. 수면 높이와 무늬는 모형이며 물의 흐름은 정적입니다. 수역과 지형은 25 m 구간 단위로 단순화합니다.
+- 건물과 DEM 산지를 켜면 선로 양쪽 약 145~1,080 m에 걸쳐 지표와 선로 주변의 상대 고도 차를 반영합니다. Mapzen Terrarium z11에서 누락된 곳은 z8 자료로 대체합니다. 선로 부근은 평탄화하며 급곡선과 교량 경계에서 면이 겹치거나 틈이 보일 수 있습니다.
+- 방음벽 기본값은 OSM 방음벽과 건물 밀집도 추정 구간을 합칩니다. 지도 표시 구간만 선택하거나 끌 수도 있습니다. 선로와의 거리, 높이, 재질은 공통 모형입니다. 하늘은 프로그램으로 생성한 구름 파노라마로 실제 날씨와 무관합니다.
+- ZIP의 landscape.csv는 RouteViewer 위치 기준입니다. 출발역은 250 m입니다. 터널 내부는 생략하며 road_segments와 water_sections는 해당 블록의 도로 조각 수와 수역 단면 및 하천 선분 수입니다. wall_left와 wall_right의 OSM은 지도 근거, estimated는 건물 밀집도에 따른 추정입니다.
+- 데이터 재생성 시 shapely도 설치하고 network.gz 준비 후 python corridor.py south-korea.osm.pbf, python barriers.py south-korea.osm.pbf, python relief.py, python terrain_pack.py 순서로 실행하세요. corridor.gz에 도로·하천·방음벽과 수역 경계를, height.gz에 고도 격자를 저장합니다. python landscape_materials.py로 환경 질감을 재생성할 수 있습니다. 내장 파일 그대로 빌드할 때는 이 단계가 필요 없습니다.
