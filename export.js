@@ -323,7 +323,7 @@ function generate(r, selected, opt) {
     );
   if (layout)
     emitLayout(layout, { ...opt, code }, add, object, place, write, r);
-  const details = landscape(r, opt, place, object, offset);
+  const details = landscape(r, opt, place, object, offset, write);
   write("landscape.csv", details.join("\r\n"));
   let lastRail = -1;
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
@@ -759,7 +759,11 @@ function generate(r, selected, opt) {
         }
       });
     }
+    const mapped = opt.lite
+      ? null
+      : urbanBuildings(r, opt, env, files, folder, object, place, write, noise);
     for (const { s, x, v } of r.buildings) {
+      if (mapped?.has(v)) continue;
       if (
         layout?.halls?.some((t) =>
           hallSections(t.poly, s + offset - t.origin).some(
@@ -1000,7 +1004,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.13 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.14 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

@@ -22,9 +22,9 @@ with sync_playwright() as pw:
   assert page.is_enabled('#save')
   if kind=='local':
    page.select_option('#trackStation',index=2)
-   page.locator('#layoutPanel').screenshot(path='../v013-Plan.png')
+   page.locator('#layoutPanel').screenshot(path='../v014-Plan.png')
   with page.expect_download() as dl:page.click('#save')
-  dl.value.save_as('../Seoul-Suwon-'+kind+'-v013.zip')
+  dl.value.save_as('../Seoul-Suwon-'+kind+'-v014.zip')
   with zipfile.ZipFile(dl.value.path()) as z:
    assert not z.testzip()
    route=z.read(next(n for n in z.NameToInfo if '/Route/' in n)).decode()

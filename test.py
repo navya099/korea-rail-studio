@@ -19,9 +19,9 @@ with sync_playwright() as pw:
   if i==0:
    page.select_option('#trackStation',value='2975')
    assert '16선' in page.inner_text('#trackStatus')
-   page.locator('#layoutPanel').screenshot(path='../v013-FreePlan.png')
+   page.locator('#layoutPanel').screenshot(path='../v014-FreePlan.png')
   with page.expect_download() as dl:page.click('#save')
-  path=['../Seoul-Suwon-v013.zip','../Gangnam-Jamsil-v013.zip'][i]
+  path=['../Seoul-Suwon-v014.zip','../Gangnam-Jamsil-v014.zip'][i]
   dl.value.save_as(path)
   z=zipfile.ZipFile(path);assert not z.testzip()
   route=z.read(next(x for x in z.NameToInfo if '/Route/' in x)).decode('utf-8-sig')
@@ -57,7 +57,8 @@ with sync_playwright() as pw:
    assert '서울,458500952' in geo and '용산,458500957' in geo
    assert '용산,2975,-1,polygon,7,' in z.read('platforms.csv').decode('utf-8-sig')
   if i==0:
-   assert any('SetTextureCoordinates,0,0,4\r' in z.read(k).decode() for k in objects if '_32_' in k and '/b' in k)
+   assert 'city.csv' in z.NameToInfo and 'streets.csv' in z.NameToInfo
+   assert any('LoadTexture,city_' in z.read(k).decode() for k in objects if '/cityBlock' in k)
    assert 'screenL' in route and '.Background(0)' in route
    assert 'sky.jpg' in route
    assert b'river.jpg' in get_map(z,objects,170)
@@ -109,7 +110,7 @@ with sync_playwright() as pw:
  print(page.inner_text('#msg'),page.inner_text('#summary'),flush=True)
  assert page.is_enabled('#save')
  with page.expect_download() as dl:page.click('#save')
- dl.value.save_as('../Cheongpyeong-Chuncheon-v013.zip')
+ dl.value.save_as('../Cheongpyeong-Chuncheon-v014.zip')
  with zipfile.ZipFile(dl.value.path()) as z:
   assert not z.testzip()
   panels=[z.read(k) for k in z.NameToInfo if '/map' in k]

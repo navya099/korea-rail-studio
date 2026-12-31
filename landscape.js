@@ -139,7 +139,12 @@ function soundWall(side, dual, edge = 0) {
     m += box(x - 0.09, 0.14, i, 0.18, 3.12, 0.14, "96,119,126");
   return m + box(x - 0.1, 3.15, 0, 0.2, 0.12, 25, "78,101,111");
 }
-function landscape(r, opt, place, object, offset) {
+function landscape(r, opt, place, object, offset, write) {
+  const roadReport = [
+    "route_m,start_lon,start_lat,end_lon,end_lat,width_m,bridge,crossing_nodes,lamps,cars",
+  ];
+  const marked = new Set();
+  const crossings = opt.roads && !opt.lite ? cityLayers().crossings : null;
   const info = [
     "route_m,lon,lat,dem_m,road_segments,water_sections,wall_left,wall_right",
   ];
@@ -257,6 +262,37 @@ function landscape(r, opt, place, object, offset) {
           ].map((v) => v.map(round)),
           grey,
         );
+    if (!water) {
+      const ids = [crossings?.get(x + "," + y), crossings?.get(u + "," + v)];
+      const seed = Math.abs((x * 37 + y * 7 + u * 11 + v) % 997);
+      const item =
+        crossings && length <= 180
+          ? streetFurniture(
+              (f, p, q) => point(a, b, f, p, q),
+              length,
+              w,
+              bridge,
+              ids,
+              marked,
+              seed,
+            )
+          : null;
+      if (item) m += item.mesh;
+      roadReport.push(
+        [
+          o.s + offset,
+          x / 1e5,
+          y / 1e5,
+          u / 1e5,
+          v / 1e5,
+          w,
+          bridge,
+          item?.marks.join(";") || "",
+          item?.lamp || 0,
+          item?.car || 0,
+        ].join(","),
+      );
+    }
     rows.set(i, (rows.get(i) || "") + m);
     const count = counts.get(i) || [0, 0];
     count[+water]++;
@@ -474,5 +510,6 @@ function landscape(r, opt, place, object, offset) {
       );
     info.push(report.join(","));
   }
+  if (opt.roads) write("streets.csv", roadReport.join("\r\n"));
   return info;
 }
