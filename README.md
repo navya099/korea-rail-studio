@@ -1,8 +1,32 @@
-# Korea Rail Studio 0.9 한국어 사용 안내
+# Korea Rail Studio 0.10 한국어 사용 안내
+
+## 0.10 산악 지형·교량·터널
+
+Windows x64에서 KoreaRailStudio-v010.exe 또는 Rail.html을 열고 경춘선 청평 → 춘천을 선택합니다. 지도 기반 배선과 ‘건물·고해상도 지형·사면’을 켜고 경량 모드를 해제한 상태로 내보내세요. 예제 ZIP을 사용할 때는 별도 폴더에 풀고 Railway/Route 안의 CSV를 RouteViewer로 엽니다.
+
+| 청평 → 춘천 예제의 RouteViewer 위치 | 관찰 대상 |
+|---|---|
+| 1,366 m | 유답촌터널 입구와 명판 |
+| 1,495 m | 유답촌터널 안쪽의 내벽, 조명과 대피 통로 |
+| 5,910 m | 상천제1터널 입구 |
+| 12,850 m | 가평교 난간과 보행로 |
+| 14,108 m | 가평교에서 서천터널로 이어지는 구간 |
+| 19,390 m | 수변 교량과 산비탈 |
+| 33,278 m | 절토면과 식생 |
+| 39,342 m | 춘천고가 구간에 예시로 배치한 강재 트러스 |
+
+### 지도 데이터와 추정 범위
+
+- Mapzen Terrarium z12 타일 645개에서 전국 철도 주변의 약 30 m 간격 고도 표본을 추가했습니다. 구간 바깥에서는 z11과 z8로 대체합니다. 선로 양쪽 16~1,080 m 거리에 지형을 만들고, 고도차와 선로 폭에 따라 옹벽·사면·수목을 배치합니다. 이 자료는 주변 지표용입니다. 실제 철도 종단면이나 터널 내부의 궤도 높이는 포함하지 않습니다.
+- OSM 철도 선분의 교량·터널 속성과 이름을 사용합니다. 25 m 단위로 생성하므로 구조물 시작점과 끝점에는 오차가 있습니다. 진입부 형상, 교각, 난간, 조명, 수목은 시뮬레이션용 모델입니다. 지하 승강장 구간에는 기존 직사각형 단면을 적용합니다.
+- structures.csv의 start_m과 end_m은 RouteViewer 위치입니다. osm_way는 OSM 선분 ID, name은 알려진 구조물 이름, model은 생성 형식입니다. model_source가 estimated인 경우 지도에 형식이 없어 추정했습니다. 장대교량의 수면 횡단부에 표시되는 강재 트러스도 예시입니다. dem_m은 지표 표본입니다.
+- 급곡선, 복잡한 병렬 선로, 터널과 교량의 경계에서 이음새나 시설물 겹침이 나타날 수 있습니다. 모든 경관이 현장과 일치하지는 않습니다.
+
+빌드용 fine.gz와 structures.gz를 포함하므로 데이터 재수집 없이 python build.py를 실행할 수 있습니다. 재생성하려면 terrain12.py에 numpy, scipy, Pillow와 네트워크 연결이 필요합니다. structures.py는 osmium 및 기존 alignment.gz와 같은 대한민국 OSM PBF를 사용합니다. OSM 파생 자료는 ODbL 1.0이며 고도 자료의 출처는 TERRAIN.txt를 참고하세요. python test.py로 경춘선 예제를 생성한 뒤 python test_civil.py로 구조물 좌표와 참조 파일을 검사할 수 있습니다.
 
 ## 0.9 한국형 철도 시설물과 주변 경관
 
-Windows 10/11 x64에서 KoreaRailStudio-v09.exe를 실행하고 경로를 선택하세요. 브라우저에서 직접 열려면 Rail.html을 사용하세요. 각 노선 ZIP은 서로 다른 폴더에 압축을 풀고 Railway/Route 아래 CSV를 RouteViewer로 엽니다. 운전용 열차는 별도입니다.
+Windows 10/11 x64에서 KoreaRailStudio-v010.exe를 실행하고 경로를 선택하세요. 브라우저에서 직접 열려면 Rail.html을 사용하세요. 각 노선 ZIP은 서로 다른 폴더에 압축을 풀고 Railway/Route 아래 CSV를 RouteViewer로 엽니다. 운전용 열차는 별도입니다.
 
 - 지도 기반 배선에서 갈라지는 선로의 연결점을 따라 포인트, 크로싱, 가드레일을 추정합니다. 선택한 진행 경로는 고정됩니다. 분기기를 조작할 수는 없습니다.
 - 전차선과 선로변 설비를 켜면 지상부 지주에 장력조정장치와 추를 배치합니다. 다선 구간에 브래킷과 애자를 추가했습니다. 정밀 모델을 확인할 때는 경량 모드를 끄세요.
@@ -31,7 +55,7 @@ roadside.gz는 ODbL 1.0 적용 대상인 파생 지도 자료입니다. network.
 1. 전국 자유 경로나 서울↔수원 운행 유형을 선택하고 ‘신호 및 운전’에서 3·4·5현시 또는 신호 없음을 선택하세요. 예제는 일반열차와 KTX가 5현시, 완행이 3현시, 급행이 4현시입니다. 실제 노선별 신호 방식과 다를 수 있습니다.
 2. 출발 시각과 정차 시간을 지정하면 구간 속도와 가감속을 반영한 예시 시각표가 생성됩니다. 선행열차는 기본 없음이며 2·3·5분 전 출발을 선택할 수 있습니다. 급행 예제에는 3분을 적용했습니다. ZIP에 포함된 timetable.csv와 signals.csv에서 시각과 설치 위치를 확인하세요.
 3. 노선 ZIP마다 별도 폴더에 압축을 풀고 Railway/Route 아래 CSV를 엽니다. 일반열차 예제에서 RouteViewer 위치 311 m는 서울역 출발신호기, 1330 m는 폐색신호기, 8620 m는 영등포 500 m 예고표, 8683 m는 장내신호기 앞입니다.
-4. Signal-Test-v09.zip은 등화 비교 전용입니다. 왼쪽부터 정지(적색), 경계(황색 두 등), 주의(황색), 감속(녹색과 황색), 진행(녹색)입니다. 각 신호에 별도 폐색을 지정했습니다. 실제 운전용 배선이 아닙니다.
+4. Signal-Test-v010.zip은 등화 비교 전용입니다. 왼쪽부터 정지(적색), 경계(황색 두 등), 주의(황색), 감속(녹색과 황색), 진행(녹색)입니다. 각 신호에 별도 폐색을 지정했습니다. 실제 운전용 배선이 아닙니다.
 
 신호기는 OpenBVE의 Section과 SigF로 폐색 상태를 표시합니다. 지도에 신호 정보가 부족해 위치, 번호, 폐색 길이와 지주 형식을 자동 추정합니다. 속도표는 지도 제한속도 또는 설정값, 거리표는 생성 경로 기준입니다. 구배표는 지표 고도 추정이 켜져 있고 구배가 있는 경우에 표시됩니다. 시설물이 겹칠 수 있습니다.
 
@@ -82,7 +106,7 @@ ATS 지상자는 OpenBVE 호환 S/SN 방식입니다. 한국형 ATS·ATC의 실�
 
 ## 시작하기
 
-1. Windows 10/11 x64에서 KoreaRailStudio-v09.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
+1. Windows 10/11 x64에서 KoreaRailStudio-v010.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
 2. 첫 화면에서 서울 · 경부선 → 수원 · 경부선을 확인합니다. 다른 구간은 우선 경유 노선을 고르고 두 입력란에 역 이름을 입력해 목록에서 선택한 뒤 ‘경로 찾기’를 누릅니다. 예를 들어 서울지하철 2호선에서 강남 → 잠실을 선택할 수 있습니다. 우선 노선은 탐색 비용을 낮춥니다. 다른 선로도 경유할 수 있으므로 결과를 확인하세요.
 3. 역 자료가 없으면 ‘노선 양 끝 추정’을 누릅니다. 해당 명칭의 연결된 긴 구간에 가상 A, B역을 둡니다. 지선, 순환선 전체나 공식 기종점을 보장하지 않습니다. 100 m 미만 구간은 지원하지 않습니다.
 4. 정차역과 옵션을 조정하고 ‘OpenBVE 노선 ZIP 저장’을 누릅니다. 정차를 해제해도 배치 공간이 있는 역에는 승강장이 남습니다. 긴 구간은 다운로드 시작까지 시간이 걸립니다.
@@ -102,7 +126,7 @@ ATS 지상자는 OpenBVE 호환 S/SN 방식입니다. 한국형 ATS·ATC의 실�
 파생 철도·건물·도로·수계·방음벽 데이터는 ODbL 1.0 조건으로 제공합니다. https://opendatacommons.org/licenses/odbl/1-0/
 network.gz는 gzip JSON 배열이며 좌표와 DEM 고도, 선로 명칭, 선로 구간, 역, 건물, DEM 타일 순입니다. 고도 자료 출처는 TERRAIN.txt, fflate 0.8.2 라이선스는 LICENSE-fflate에 포함합니다. 배포 시 출처와 해당 라이선스를 함께 유지하세요.
 
-소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v09.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
+소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v010.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
 
 내장 DB를 갱신하려면 osmium, scipy, numpy, pillow를 설치한 뒤 python extract.py south-korea.osm.pbf, python scenery.py south-korea.osm.pbf, python terrain.py 순으로 실행하고 terrain.gz를 network.gz로 바꿉니다. 이후 다시 빌드합니다. 지형 다운로드에는 네트워크가 필요합니다.
 

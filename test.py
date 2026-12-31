@@ -19,9 +19,9 @@ with sync_playwright() as pw:
   if i==0:
    page.select_option('#trackStation',value='2975')
    assert '16선' in page.inner_text('#trackStatus')
-   page.locator('#layoutPanel').screenshot(path='../v09-FreePlan.png')
+   page.locator('#layoutPanel').screenshot(path='../v010-FreePlan.png')
   with page.expect_download() as dl:page.click('#save')
-  path=['../Seoul-Suwon-v09.zip','../Gangnam-Jamsil-v09.zip'][i]
+  path=['../Seoul-Suwon-v010.zip','../Gangnam-Jamsil-v010.zip'][i]
   dl.value.save_as(path)
   z=zipfile.ZipFile(path);assert not z.testzip()
   route=z.read(next(x for x in z.namelist() if '/Route/' in x)).decode('utf-8-sig')
@@ -109,7 +109,7 @@ with sync_playwright() as pw:
  print(page.inner_text('#msg'),page.inner_text('#summary'),flush=True)
  assert page.is_enabled('#save')
  with page.expect_download() as dl:page.click('#save')
- dl.value.save_as('../Cheongpyeong-Chuncheon-v09.zip')
+ dl.value.save_as('../Cheongpyeong-Chuncheon-v010.zip')
  with zipfile.ZipFile(dl.value.path()) as z:
   assert not z.testzip()
   panels=[z.read(k) for k in z.namelist() if '/map' in k]

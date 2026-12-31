@@ -12,6 +12,14 @@ function mapLayers() {
       view.getUint32(i, true),
       new Int16Array(bytes.buffer, bytes.byteOffset + i + 4, 65536),
     );
+  const fine = new Map(),
+    raw = inflate("@@FINE"),
+    idx = new DataView(raw.buffer, raw.byteOffset);
+  for (let k = 0; k < raw.length; k += 131076)
+    fine.set(
+      idx.getUint32(k, true),
+      new Int16Array(raw.buffer, raw.byteOffset + k + 4, 65536),
+    );
   const [segments, areas] = JSON.parse(fflate.strFromU8(inflate("@@CORRIDOR")));
   const polygons = new Map();
   for (const area of areas) {
@@ -40,14 +48,21 @@ function mapLayers() {
         polygons.get(key).push(area);
       }
   }
-  return (mapData = { tiles, segments, polygons });
+  return (mapData = { tiles, fine, segments, polygons });
 }
 function elevation(x, y) {
-  const a = ((x + 180) / 360) * 524288 - 0.5,
+  const a = ((x + 180) / 360) * 1048576 - 0.5,
     b =
-      ((1 - Math.asinh(Math.tan((y * Math.PI) / 180)) / Math.PI) / 2) * 524288 -
+      ((1 - Math.asinh(Math.tan((y * Math.PI) / 180)) / Math.PI) / 2) *
+        1048576 -
       0.5;
   function height(i, j) {
+    const value = mapData.fine.get((i >> 8) * 4096 + (j >> 8))?.[
+      (j & 255) * 256 + (i & 255)
+    ];
+    if (value != null && value !== -9999) return value;
+    i >>= 1;
+    j >>= 1;
     const h = mapData.tiles.get((i >> 8) * 2048 + (j >> 8))?.[
       (j & 255) * 256 + (i & 255)
     ];
@@ -247,25 +262,43 @@ function landscape(r, opt, place, object, offset) {
     count[+water]++;
     counts.set(i, count);
   }
-  const bands = [145, 210, 310, 450, 650, 840, 1080];
-  const profile = r.path.map((o) => {
+  const bands = opt.lite
+    ? [100, 180, 300, 500, 850]
+    : [16, 32, 55, 85, 125, 175, 240, 310, 390, 480, 620, 810, 1080];
+  const rawBase = r.path.map((o) => frame(o).at(0));
+  const profile = r.path.map((o, i) => {
     const { at, local } = frame(o);
     const banks = opt.water && o.w[1] !== 1 ? bankIntervals(o, local) : [];
-    const base = at(0);
+    const samples = rawBase
+      .slice(Math.max(0, i - 8), i + 9)
+      .filter((v, j) => r.path[Math.max(0, i - 8) + j].w[1] !== 1);
+    const base = samples.length
+      ? Math.min(
+          rawBase[i] + 4,
+          samples.sort((a, b) => a - b)[Math.floor(samples.length * 0.35)],
+        )
+      : rawBase[i];
     return {
       base,
       banks,
       sides: [-1, 1].map((s) =>
-        bands.map((d, j) =>
-          j === 0 ||
-          j === bands.length - 1 ||
-          banks.some(([l, h]) => s * d >= l - 30 && s * d <= h + 30)
-            ? -12
-            : Math.max(
-                -1,
-                Math.round((at(s * d) - base) * Math.min(1, j * 0.55)) - 2,
-              ),
-        ),
+        bands.map((d, j) => {
+          const block = opt.layout?.blocks[i + 10];
+          const edge = (s < 0 ? -(block?.left || 0) : block?.right || 0) + 11;
+          if (
+            d <= edge ||
+            j === 0 ||
+            j === bands.length - 1 ||
+            banks.some(([l, h]) => s * d >= l - 5 && s * d <= h + 5)
+          )
+            return -11;
+          const delta = at(s * d) - base;
+          if (d < 145 && density.get(key(i, s)) >= 3) return -1;
+          return Math.max(
+            -11,
+            Math.min((d - edge) * 0.85, Math.round(delta) - 2),
+          );
+        }),
       ),
     };
   });
@@ -289,6 +322,22 @@ function landscape(r, opt, place, object, offset) {
         if (-l > h) h = -8;
         else l = opt.dual ? 12 : 8;
       }
+      if (opt.scene && h - l > 12)
+        for (const x of [l, h]) {
+          if (Math.abs(x) < 15 || Math.abs(x) >= 645) continue;
+          const u = x + (x === l ? -4 : 4);
+          m += surface(
+            [
+              [x, y + 0.03, startZ(x)],
+              [u, y + 0.63, startZ(u)],
+              [u, y + 0.63, endZ(u)],
+              [x, y + 0.03, endZ(x)],
+            ],
+            "sand",
+            1,
+            4,
+          );
+        }
       if (h > l)
         m += surface(
           [
@@ -337,6 +386,54 @@ function landscape(r, opt, place, object, offset) {
           const l = bands[j - 1] * side,
             h = bands[j] * side;
           if (Math.max(a[j - 1], a[j], b[j], b[j - 1]) < 1) continue;
+          if (
+            j <= 3 &&
+            !opt.lite &&
+            Math.max(a[j], b[j]) > 4 &&
+            a[j - 1] < 1 &&
+            b[j - 1] < 1
+          ) {
+            const x = l + side * 1.25;
+            const top = Math.min(5, Math.max(1.3, (a[j] + b[j]) / 4));
+            m += surface(
+              [
+                [x, -0.65, startZ(x)],
+                [x, -0.65, endZ(x)],
+                [x + side * 2, top, endZ(x)],
+                [x + side * 2, top, startZ(x)],
+              ],
+              "riprap",
+              4,
+              1,
+            );
+            m += surface(
+              [
+                [x + side * 2, top, startZ(x)],
+                [x + side * 2, top, endZ(x)],
+                [h, b[j], endZ(h)],
+                [h, a[j], startZ(h)],
+              ],
+              "forest",
+              1,
+              1,
+            );
+          }
+          if (j < 7 && !opt.lite && Math.min(a[j], b[j]) > 2) {
+            const y = a[j],
+              q = b[j],
+              height = 7 + Math.abs((i * 43 + j * 17) % 6);
+            m += surface(
+              [
+                [h, y - 2, startZ(h)],
+                [h, q - 2, endZ(h)],
+                [h, q + height, endZ(h)],
+                [h, y + height, startZ(h)],
+              ],
+              "canopy" + ((j + i) % 2),
+              1,
+              1,
+            );
+          }
           // Close longitudinal edges beneath the slope, never above its top.
           for (const [row, edge, dir] of [
             [a, startZ, -1],

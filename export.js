@@ -125,15 +125,7 @@ function generate(r, selected, opt) {
       ),
   );
   const right = opt.dual ? 7.5 : 3.5;
-  const tunnel = object(
-    "tunnel",
-    () =>
-      box(-3.8, -0.6, 0, 0.3, 7, 25, dark) +
-      box(right, -0.6, 0, 0.3, 7, 25, dark) +
-      box(-3.8, 6.4, 0, right + 4, 0.3, 25, "41,46,52") +
-      box(-3.5, 3.9, 2, 0.12, 0.16, 4, white) +
-      box(-3.5, -0.52, 0, right + 3.5, 0.05, 25, dark),
-  );
+  const civil = civilPlan(r, opt, files, folder, write, noise);
   const hall = object(
     "hall",
     () =>
@@ -144,14 +136,6 @@ function generate(r, selected, opt) {
       box(-7.05, 2, 0, 0.1, 0.35, 25, "32,92,139") +
       box(right - 0.1, 2, 0, 0.1, 0.35, 25, "32,92,139") +
       box(right - 0.3, 4.5, 1, 0.2, 0.2, 22, white),
-  );
-  const bridge = object(
-    "bridge",
-    () =>
-      box(-3, -1, 0, right + 2.5, 0.52, 25, grey) +
-      box(-3, -0.5, 0, 0.2, 1.1, 25, grey) +
-      box(right - 0.7, -0.5, 0, 0.2, 1.1, 25, grey) +
-      box(-1, -10, 10, right - 1, 9, 3, grey),
   );
   const platformModel = () =>
     box(-7, -0.5, 0, 5.4, 1.6, 25, grey) +
@@ -405,20 +389,56 @@ function generate(r, selected, opt) {
     if (!layout && stopZone && platform.side)
       place(s, platformId(platform.side, platform.narrow));
     const groups = !block
-      ? []
+      ? type === 0
+        ? []
+        : [[stopZone ? -8 : -3.5, right]]
       : type === 2
         ? deckRanges(block, stopZone ? platform.side : 0)
         : [[L, R]];
-    for (const [l, h] of groups) {
-      if (type !== 0) {
-        place(
-          s,
-          object("deck" + [type, l, h].join("_"), () =>
-            frameObject(l, h, type === 1, type === 2),
-          ),
-        );
+    if (type === 2 && block && groups.length === 1) {
+      // A short break in the adjacent OSM way at a portal must not cut
+      // a hole in the deck. Limit the widening to the neighbouring spans.
+      for (const k of [s / 25 - 1, s / 25 + 1]) {
+        const b = layout.blocks[k];
+        if (!b || b.pads.length) continue;
+        const [left, right] = groups[0];
+        groups[0] = [
+          Math.min(left, Math.max(left - 10, Math.floor(b.left - 3.3))),
+          Math.max(right, Math.min(right + 10, Math.ceil(b.right + 3.3))),
+        ];
       }
-      if (type !== 1 && block.parts.length) {
+    }
+    for (const [l, h] of civil[i]?.bounds && !stopZone
+      ? [civil[i].bounds]
+      : groups) {
+      if (type) {
+        const sec = civil[i] || {};
+        const stationBox = type === 1 && stopZone;
+        const id = [
+          "civil",
+          type,
+          l,
+          h,
+          +stationBox,
+          +!!sec.entry,
+          +!!sec.exit,
+          +!!sec.steel,
+          sec.label || "",
+        ].join("_");
+        if (stationBox && !block) place(s, hall);
+        else
+          place(
+            s,
+            object(id, () =>
+              type === 2
+                ? viaduct(l, h, sec.steel, opt.lite)
+                : stationBox
+                  ? frameObject(l, h, true, false)
+                  : bore(l, h, sec, opt.lite),
+            ),
+          );
+      }
+      if (type !== 1 && (type === 2 || block?.parts.length)) {
         const y = type === 2 ? -0.46 : -0.48;
         place(
           s,
@@ -439,9 +459,55 @@ function generate(r, selected, opt) {
         );
       }
     }
-    if (!block && type === 1) place(s, stopZone ? hall : tunnel);
+
+    if (type === 0 && opt.scene && i >= 0 && i < r.path.length && !stopZone) {
+      const sample = frame(o).at;
+      const a = (vl) => sample(vl);
+      const left = Math.floor(block?.left || 0) - 8,
+        right = Math.ceil(block?.right || (opt.dual ? 4 : 0)) + 8;
+      const drop = Math.min(
+        4,
+        Math.floor(a(0) - Math.max(a(left - 28), a(right + 28))),
+      );
+      if (drop >= 2 && !urban.has(i)) {
+        add(s, ".Height " + drop);
+        if (r.path[i + 1]?.w[1] !== 2) add(s + 25, ".Height 0.5");
+        place(
+          s,
+          object("fill" + [left, right, drop].join("_"), () => {
+            let m = face(
+              [
+                [left, -0.48, 0],
+                [right, -0.48, 0],
+                [right, -0.48, 25],
+                [left, -0.48, 25],
+              ],
+              white,
+              "ballast",
+              6,
+              6,
+            );
+            for (const x of [left, right]) {
+              const toe = x + Math.sign(x) * drop * 1.7;
+              m += face(
+                [
+                  [x, -0.46, 0],
+                  [x, -0.46, 25],
+                  [toe, -drop - 0.2, 25],
+                  [toe, -drop - 0.2, 0],
+                ],
+                white,
+                "riprap",
+                6,
+                1,
+              );
+            }
+            return m;
+          }),
+        );
+      }
+    }
     if (type === 2) {
-      if (!block) place(s, bridge);
       if (i > 0 && r.path[i - 1]?.w[1] !== 2 && r.path[i - 2]?.w[1] !== 2)
         add(s - 25, ".Height 0.5");
       add(s, ".Height 10");
@@ -803,6 +869,9 @@ function generate(r, selected, opt) {
           },
         ),
         x,
+        r.path[clamp(Math.floor(s / 25), 0, r.path.length - 1)].w[1] === 2
+          ? -9.5
+          : 0,
       );
     }
   }
@@ -879,7 +948,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.9 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.10 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 for service in ("regular", "local", "express", "ktx"):
-    with ZipFile(Path("..") / f"Seoul-Suwon-{service}-v09.zip") as z:
+    with ZipFile(Path("..") / f"Seoul-Suwon-{service}-v010.zip") as z:
         def rows(name):
             return list(csv.DictReader(z.read(name + ".csv").decode("utf-8-sig").splitlines()))
 

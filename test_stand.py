@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZipFile,ZIP_DEFLATED
 import re
 root=Path('..')
-with ZipFile(root/'Seoul-Suwon-regular-v09.zip') as src,ZipFile(root/'Signal-Test-v09.zip','w',ZIP_DEFLATED) as z:
+with ZipFile(root/'Seoul-Suwon-regular-v010.zip') as src,ZipFile(root/'Signal-Test-v010.zip','w',ZIP_DEFLATED) as z:
  names={p.split('/')[-1]:p for p in src.namelist() if '/Object/' in p}
  queue=['kr.animated','ground.csv','rail.csv','mast4_18.csv','sky.jpg']+[f'krLamp{i}.csv' for i in range(5)]
  seen=set()
@@ -12,20 +12,20 @@ with ZipFile(root/'Seoul-Suwon-regular-v09.zip') as src,ZipFile(root/'Signal-Tes
   if name in seen:continue
   seen.add(name)
   data=src.read(names[name])
-  z.writestr('Railway/Object/Test09/'+name,data)
+  z.writestr('Railway/Object/Test010/'+name,data)
   if name.endswith('.csv'):queue.extend(re.findall(r'LoadTexture,([^\r\n]+)',data.decode('utf-8-sig')))
  route=r'''With Route
 .Comment Signal aspect test (not for driving)
 .Gauge 1435
-Signal(30).Load Test09\kr.animated
+Signal(30).Load Test010\kr.animated
 With Texture
-.Background(0) Test09\sky.jpg
+.Background(0) Test010\sky.jpg
 .Background(0).X 1
 .Background(0).Aspect 0
 With Structure
-.Rail(0) Test09\rail.csv
-.Ground(0) Test09\ground.csv
-.FreeObj(0) Test09\mast4_18.csv
+.Rail(0) Test010\rail.csv
+.Ground(0) Test010\ground.csv
+.FreeObj(0) Test010\mast4_18.csv
 With Track
 0,.Ground 0,.Height 0.5,.Back 0
 75,.Sta Test;S;;0;N
