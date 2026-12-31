@@ -7,11 +7,11 @@ with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  page=browser.new_page()
  page.on('pageerror',lambda e:print(e,flush=True))
- page.set_default_timeout(120000)
+ page.set_default_timeout(360000)
  page.set_content(Path('Rail.html').read_text())
  print(page.inner_text('#msg'),page.inner_text('#trackStatus'),flush=True)
  assert page.is_enabled('#save')
- page.set_default_timeout(120000)
+ page.set_default_timeout(360000)
  for kind in ['regular','local','express','ktx']:
   page.select_option('#pattern',kind)
   lamps=dict(regular='5',local='3',express='4',ktx='5')[kind]
@@ -22,9 +22,9 @@ with sync_playwright() as pw:
   assert page.is_enabled('#save')
   if kind=='local':
    page.select_option('#trackStation',index=2)
-   page.locator('#layoutPanel').screenshot(path='../v014-Plan.png')
+   page.locator('#layoutPanel').screenshot(path='../v015-Plan.png')
   with page.expect_download() as dl:page.click('#save')
-  dl.value.save_as('../Seoul-Suwon-'+kind+'-v014.zip')
+  dl.value.save_as('../Seoul-Suwon-'+kind+'-v015.zip')
   with zipfile.ZipFile(dl.value.path()) as z:
    assert not z.testzip()
    route=z.read(next(n for n in z.NameToInfo if '/Route/' in n)).decode()

@@ -139,7 +139,18 @@ function soundWall(side, dual, edge = 0) {
     m += box(x - 0.09, 0.14, i, 0.18, 3.12, 0.14, "96,119,126");
   return m + box(x - 0.1, 3.15, 0, 0.2, 0.12, 25, "78,101,111");
 }
-function landscape(r, opt, place, object, offset, write) {
+function landscape(
+  r,
+  opt,
+  place,
+  object,
+  offset,
+  write,
+  files,
+  folder,
+  noise,
+  grove,
+) {
   const roadReport = [
     "route_m,start_lon,start_lat,end_lon,end_lat,width_m,bridge,crossing_nodes,lamps,cars",
   ];
@@ -155,6 +166,10 @@ function landscape(r, opt, place, object, offset, write) {
     walls = new Set(),
     counts = new Map(),
     density = new Map();
+  const detailed = !opt.lite && (opt.scene || opt.roads);
+  if (detailed) district(r, opt, rows, files, folder, write, noise, grove);
+  const joints = new Map(),
+    streets = new Set();
   const key = (i, side) => i * 3 + side;
   for (const b of r.buildings) {
     if (Math.abs(b.x) > 100) continue;
@@ -183,7 +198,7 @@ function landscape(r, opt, place, object, offset, write) {
       continue;
     const o = r.nearest(
       [(x + u) / 2e5, (y + v) / 2e5],
-      w === 0 ? 35 : opt.lite ? 100 : 190,
+      w === 0 ? 35 : opt.lite ? 100 : w > 0 ? 303 : 190,
     );
     if (!o || o.w[1] === 1) continue;
     const { local } = frame(o);
@@ -201,7 +216,12 @@ function landscape(r, opt, place, object, offset, write) {
           walls.add(key(j, Math.sign(a + c)));
       continue;
     }
-    if (length < 1 || length > 500 || Math.abs((b + d) / 2) > 35) continue;
+    if (
+      length < 1 ||
+      length > 500 ||
+      Math.abs((b + d) / 2) > (w > 0 && detailed ? 290 : 35)
+    )
+      continue;
     const limits = opt.layout?.blocks[i + 10];
     const elevated = o.w[1] === 2,
       water = w < 0;
@@ -263,6 +283,19 @@ function landscape(r, opt, place, object, offset, write) {
           grey,
         );
     if (!water) {
+      if (detailed && !bridge && !elevated) {
+        for (const [j, k, px, pz] of [
+          [x, y, a, b],
+          [u, v, c, d],
+        ]) {
+          const key = j + "," + k;
+          const joint = joints.get(key) || { n: 0, t: 0, i, px, pz };
+          joint.n++;
+          joint.t = Math.max(joint.t, t);
+          joints.set(key, joint);
+        }
+        if (w >= 7) for (let k = -2; k <= 2; k++) streets.add(i + k);
+      }
       const ids = [crossings?.get(x + "," + y), crossings?.get(u + "," + v)];
       const seed = Math.abs((x * 37 + y * 7 + u * 11 + v) % 997);
       const item =
@@ -298,6 +331,28 @@ function landscape(r, opt, place, object, offset, write) {
     count[+water]++;
     counts.set(i, count);
   }
+  const junctions = ["lon,lat,arms,radius_m"];
+  for (const [key, { n, t, i, px, pz }] of joints) {
+    if (n < 2) continue;
+    const radius = t * (n > 2 ? 1.04 : 1),
+      y = n > 2 ? -0.19 : -0.235;
+    let patch = "";
+    const point = (k) => [
+      px + radius * Math.cos((k * Math.PI) / 4),
+      y,
+      pz + radius * Math.sin((k * Math.PI) / 4),
+    ];
+    for (let k = 0; k < 8; k += 2)
+      patch += surface(
+        [[px, y, pz], point(k), point(k + 1), point(k + 2)],
+        "lot",
+      );
+    rows.set(i, (rows.get(i) || "") + patch);
+    junctions.push(
+      [...key.split(",").map((v) => v / 1e5), n, cm(radius)].join(","),
+    );
+  }
+  if (detailed && opt.roads) write("road_nodes.csv", junctions.join("\r\n"));
   const bands = opt.lite
     ? [100, 180, 300, 500, 850]
     : [16, 32, 55, 85, 125, 175, 240, 310, 390, 480, 620, 810, 1080];
@@ -329,7 +384,13 @@ function landscape(r, opt, place, object, offset, write) {
           )
             return -11;
           const delta = at(s * d) - base;
-          if (d < 145 && density.get(key(i, s)) >= 3) return -1;
+          if (
+            (d < 145 && density.get(key(i, s)) >= 3) ||
+            (detailed &&
+              d <= 240 &&
+              (streets.has(i) || density.get(key(i, s)) >= 3))
+          )
+            return -1;
           return Math.max(
             -11,
             Math.min((d - edge) * 0.85, Math.round(delta) - 2),

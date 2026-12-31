@@ -501,6 +501,16 @@ function streetFurniture(point, length, w, bridge, ids, claimed, seed) {
       );
       rect(edge, 0, edge + sign * 0.14, length, 0.16, "215,211,202");
     }
+    if (w >= 13 && length > 32) {
+      prism(-0.36, 6, 0, 0.72, length - 12, 0.26, "175,173,159");
+      rect(-0.27, 6.1, 0.27, length - 6.1, 0.28, "86,109,66");
+    } else if (w >= 8 && length > 26) {
+      const x = half + 1.4;
+      for (let z = 5; z < length - 4; z += 4)
+        prism(x, z, 0.15, 0.085, 0.085, 0.89, dark);
+      for (const y of [0.59, 0.99])
+        prism(x, 5, y, 0.08, Math.floor((length - 9) / 4) * 4, 0.075, grey);
+    }
     if (length >= 24 || seed % 5 === 0) {
       const side = seed % 2 ? 1 : -1;
       const x = side * (half + 0.53),

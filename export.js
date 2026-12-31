@@ -254,9 +254,9 @@ function generate(r, selected, opt) {
     }
     return mesh;
   }
-  function grove(variant) {
+  function grove(variant, x = 0, z = 0) {
     const key = "leaves" + variant;
-    files[folder + key + ".png"] = texture((g) => {
+    files[folder + key + ".png"] ??= texture((g) => {
       let rnd = noise(510 + variant * 137);
       g.fillStyle = "#ff00ff";
       g.fillRect(0, 0, 512, 256);
@@ -282,7 +282,8 @@ function generate(r, selected, opt) {
       }
     });
     let m = "";
-    for (const [x, z, h] of [[0, 0, variant ? 8 : 6]]) {
+    {
+      const h = variant ? 8 : 6;
       for (const k of [-1, 1]) {
         const d = h * 0.36;
         m +=
@@ -323,7 +324,18 @@ function generate(r, selected, opt) {
     );
   if (layout)
     emitLayout(layout, { ...opt, code }, add, object, place, write, r);
-  const details = landscape(r, opt, place, object, offset, write);
+  const details = landscape(
+    r,
+    opt,
+    place,
+    object,
+    offset,
+    write,
+    files,
+    folder,
+    noise,
+    grove,
+  );
   write("landscape.csv", details.join("\r\n"));
   let lastRail = -1;
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
@@ -1004,7 +1016,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.14 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.15 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

@@ -13,7 +13,7 @@ source.update({r[0]: r for x, y, name, r in landmarks})
 
 
 def check(route, expected):
-    with ZipFile(f"../{route}-v014.zip") as z:
+    with ZipFile(f"../{route}-v015.zip") as z:
         def rows(name):
             return list(csv.DictReader(z.read(name).decode("utf-8-sig").splitlines()))
 
