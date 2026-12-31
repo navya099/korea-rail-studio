@@ -105,8 +105,8 @@ function bankIntervals(o, local) {
   }
   return intervals;
 }
-function soundWall(side, dual) {
-  const x = side < 0 ? -6.9 : dual ? 10.9 : 6.9;
+function soundWall(side, dual, edge = 0) {
+  const x = edge + (side < 0 ? -6.9 : dual ? 10.9 : 6.9);
   let m = box(x - 0.17, -0.54, 0, 0.34, 0.72, 25, "144,147,143");
   m += face(
     [
@@ -182,12 +182,14 @@ function landscape(r, opt, place, object, offset) {
       continue;
     }
     if (length < 1 || length > 500 || Math.abs((b + d) / 2) > 35) continue;
+    const limits = opt.layout?.blocks[i + 10];
     const elevated = o.w[1] === 2,
       water = w < 0;
     if (
       !elevated &&
-      Math.min(a, c) - Math.abs(w) / 2 < (opt.dual ? 13 : 9) &&
-      Math.max(a, c) + Math.abs(w) / 2 > -9 &&
+      Math.min(a, c) - Math.abs(w) / 2 <
+        (limits ? limits.right + 9 : opt.dual ? 13 : 9) &&
+      Math.max(a, c) + Math.abs(w) / 2 > (limits?.left || 0) - 9 &&
       !bridge
     )
       continue;
@@ -218,7 +220,10 @@ function landscape(r, opt, place, object, offset) {
       for (let m0 = length > 22 ? length / 2 : 0; m0 < length; m0 += 32) {
         if (length < 12) break;
         const [px, , pz] = point(a, b, 0, m0);
-        if (px < -10 || px > (opt.dual ? 14 : 10))
+        if (
+          px < (limits?.left || 0) - 10 ||
+          px > (limits ? limits.right + 10 : opt.dual ? 14 : 10)
+        )
           m += box(px - 1, h - 8.9, pz - 1, 2, 8.88, 2, grey);
       }
       m += face(
@@ -313,11 +318,15 @@ function landscape(r, opt, place, object, offset) {
         !bridge &&
         (mapped || estimate) &&
         !r.list.some((t) => Math.abs(t.s - o.s) < 205);
+      const edge =
+        side < 0
+          ? Math.floor(opt.layout?.blocks[i + 10]?.left || 0)
+          : Math.ceil(opt.layout?.blocks[i + 10]?.right || 0);
       if (wall)
         place(
           s,
-          object("screen" + (side < 0 ? "L" : "R"), () =>
-            soundWall(side, opt.dual),
+          object("screen" + (side < 0 ? "L" : "R") + edge, () =>
+            soundWall(side, opt.dual, edge),
           ),
         );
       report.push(wall ? (mapped ? "OSM" : "estimated") : "");

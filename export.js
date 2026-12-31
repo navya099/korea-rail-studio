@@ -153,23 +153,38 @@ function generate(r, selected, opt) {
       box(right - 0.7, -0.5, 0, 0.2, 1.1, 25, grey) +
       box(-1, -10, 10, right - 1, 9, 3, grey),
   );
-  const platform = object(
-    "platform",
-    () =>
-      box(-7, -0.5, 0, 5.4, 1.6, 25, grey) +
-      box(-2, 1.1, 0, 0.25, 0.015, 25, gold) +
-      box(-5.4, 1.1, 0, 0.24, 3.4, 0.24, grey) +
-      box(-7, 4.5, 0, 5, 0.22, 25, "57,89,130") +
-      box(-3.2, 4.41, 1, 0.18, 0.09, 21, white) +
-      box(-5.4, 1.46, 7, 0.56, 0.09, 3.4, "56,109,147") +
-      box(-5.4, 1.55, 7, 0.08, 0.46, 3.4, "56,109,147") +
-      box(-5.25, 1.1, 7.2, 0.2, 0.36, 0.12, dark) +
-      box(-5.25, 1.1, 10, 0.2, 0.36, 0.12, dark) +
-      box(-5.4, 1.1, 12.5, 0.24, 3.4, 0.24, grey) +
-      box(-6.9, 4.25, 12.5, 4.7, 0.25, 0.24, grey) +
-      box(-6.9, 4.25, 0, 4.7, 0.25, 0.24, grey) +
-      box(-2.12, 4.53, 0, 0.14, 0.08, 25, white),
-  );
+  const platformModel = () =>
+    box(-7, -0.5, 0, 5.4, 1.6, 25, grey) +
+    box(-2, 1.1, 0, 0.25, 0.015, 25, gold) +
+    box(-5.4, 1.1, 0, 0.24, 3.4, 0.24, grey) +
+    box(-7, 4.5, 0, 5, 0.22, 25, "57,89,130") +
+    box(-3.2, 4.41, 1, 0.18, 0.09, 21, white) +
+    box(-5.4, 1.46, 7, 0.56, 0.09, 3.4, "56,109,147") +
+    box(-5.4, 1.55, 7, 0.08, 0.46, 3.4, "56,109,147") +
+    box(-5.25, 1.1, 7.2, 0.2, 0.36, 0.12, dark) +
+    box(-5.25, 1.1, 10, 0.2, 0.36, 0.12, dark) +
+    box(-5.4, 1.1, 12.5, 0.24, 3.4, 0.24, grey) +
+    box(-6.9, 4.25, 12.5, 4.7, 0.25, 0.24, grey) +
+    box(-6.9, 4.25, 0, 4.7, 0.25, 0.24, grey) +
+    box(-2.12, 4.53, 0, 0.14, 0.08, 25, white);
+  const platformId = (side, narrow) =>
+    object("platform" + side + (narrow ? "N" : ""), () =>
+      platformModel()
+        .replace(/AddFace2,([0-9,]+)/g, (line, idx) =>
+          side === 1 ? "AddFace2," + idx.split(",").reverse().join(",") : line,
+        )
+        .replace(/AddVertex,([^,]+),/g, (_, x) => {
+          const coord = +x;
+          return (
+            "AddVertex," +
+            cm(
+              (side < 0 ? 1 : -1) *
+                (narrow ? -1.6 + (coord + 1.6) * 0.42 : coord),
+            ) +
+            ","
+          );
+        }),
+    );
 
   const urban = new Set();
   for (const b of r.buildings)
@@ -177,10 +192,10 @@ function generate(r, selected, opt) {
       const k = Math.round(b.s / 25);
       for (let j = k - 2; j <= k + 2; j++) urban.add(j);
     }
-  function verge(city) {
+  function verge(city, left = 0, right = opt.dual ? 4 : 0) {
     let mesh = "";
     for (const side of [-1, 1]) {
-      const x = side < 0 ? -8 : opt.dual ? 12 : 8;
+      const x = side < 0 ? left - 8 : right + 8;
       // Ballast shoulder, drainage channel and a maintenance path.
       const strip = (a, b, y, tex, repeats) =>
         face(
@@ -277,6 +292,9 @@ function generate(r, selected, opt) {
   if (opt.sky) {
     add(0, ".Back 0");
   }
+  const layout = opt.layout;
+  if (layout)
+    emitLayout(layout, { ...opt, code }, add, object, place, write, r);
   const details = landscape(r, opt, place, object, offset);
   write("landscape.csv", details.join("\r\n"));
   let lastRail = -1;
@@ -325,10 +343,63 @@ function generate(r, selected, opt) {
           speed,
         ].join(","),
       );
-    if (stopZone) place(s, platform);
-    if (type === 1) place(s, stopZone ? hall : tunnel);
+    const block = layout?.blocks[s / 25];
+    const stationIndex = stopZone
+      ? r.list.findIndex(
+          (t) => s >= offset + t.s - 170 && s < offset + t.s + 30,
+        )
+      : -1;
+    const platform = layout?.stations[stationIndex] || { side: -1 };
+    const L = block
+      ? Math.floor(
+          Math.min(block.left - 3.4, stopZone && platform.side < 0 ? -7.65 : 0),
+        )
+      : 0;
+    const R = block
+      ? Math.ceil(
+          Math.max(block.right + 3.4, stopZone && platform.side > 0 ? 7.65 : 0),
+        )
+      : 0;
+    if (stopZone && platform.side)
+      place(s, platformId(platform.side, platform.narrow));
+    const groups = !block
+      ? []
+      : type === 2
+        ? deckRanges(block, stopZone ? platform.side : 0)
+        : [[L, R]];
+    for (const [l, h] of groups) {
+      if (type !== 0) {
+        place(
+          s,
+          object("deck" + [type, l, h].join("_"), () =>
+            frameObject(l, h, type === 1, type === 2),
+          ),
+        );
+      }
+      if (type !== 1 && block.parts.length) {
+        const y = type === 2 ? -0.46 : -0.48;
+        place(
+          s,
+          object("yardBed" + [type, l, h].join("_"), () =>
+            face(
+              [
+                [l + 0.3, y, 0],
+                [h - 0.3, y, 0],
+                [h - 0.3, y, 25],
+                [l + 0.3, y, 25],
+              ],
+              "218,213,205",
+              "ballast",
+              Math.max(1, Math.round((h - l) / 3.3)),
+              10,
+            ),
+          ),
+        );
+      }
+    }
+    if (!block && type === 1) place(s, stopZone ? hall : tunnel);
     if (type === 2) {
-      place(s, bridge);
+      if (!block) place(s, bridge);
       if (i > 0 && r.path[i - 1]?.w[1] !== 2 && r.path[i - 2]?.w[1] !== 2)
         add(s - 25, ".Height 0.5");
       add(s, ".Height 10");
@@ -349,7 +420,55 @@ function generate(r, selected, opt) {
           span(phase, opt.dual, type === 1, opt.lite),
         ),
       );
-      if (type !== 1 && phase % 2 === 0) {
+      if (block) {
+        const live = block.tracks.filter(
+          (p) => !["no", "rail", "4th_rail"].includes(p.row[4]),
+        );
+        const spanID = object((type === 1 ? "rigid" : "span") + phase, () =>
+          span(phase, false, type === 1, opt.lite),
+        );
+        for (const p of live)
+          add(s, ".FreeObj " + p.rail + ";" + spanID + ";0;0;0");
+        if (type !== 1 && phase % 2 === 0) {
+          for (const [L, R] of groups) {
+            const gaps = [
+              L,
+              ...[0, ...block.parts.map((p) => p.x)].filter(
+                (x) => x > L && x < R,
+              ),
+              R,
+            ].sort((a, b) => a - b);
+            const posts = [];
+            let previous = L;
+            for (let j = 1; j < gaps.length; j++) {
+              const a = gaps[j - 1],
+                b = gaps[j],
+                mid = cm((a + b) / 2);
+              if (
+                b - a >= 7 &&
+                mid - previous > 17 &&
+                R - mid > 10 &&
+                Math.abs(mid) > 9 &&
+                block.parts.every((p) => Math.abs(mid - p.y) > 2.8)
+              ) {
+                posts.push(mid);
+                previous = mid;
+              }
+            }
+            place(
+              s,
+              object("gantry" + [L, R, ...posts].join("_"), () =>
+                gantry(L, R, posts),
+              ),
+            );
+          }
+          const hanger = object("hanger" + phase, () => railhanger(phase));
+          place(s, hanger);
+          for (const p of live)
+            if (Math.abs(p.x) > 1.7)
+              add(s, ".FreeObj " + p.rail + ";" + hanger + ";0;0;0");
+        }
+      } else if (type !== 1 && phase % 2 === 0) {
         const style = stopZone ? "portal" : type === 2 ? "bridgePole" : "mast";
         place(
           s,
@@ -361,17 +480,22 @@ function generate(r, selected, opt) {
     }
     if (opt.detail && type === 0) {
       const city = urban.has(i) || stopZone;
+      const vl = block ? Math.floor(block.left) : 0,
+        vr = block ? Math.ceil(block.right) : opt.dual ? 4 : 0;
       place(
         s,
-        object(city ? "urban" : "rural", () => verge(city)),
+        object((city ? "urban" : "rural") + "_" + vl + "_" + vr, () =>
+          verge(city, vl, vr),
+        ),
       );
-      if (!stopZone && i % 8 === 0) place(s, object("cabinet", cabinet), -5);
+      if (!stopZone && i % 8 === 0)
+        place(s, object("cabinet", cabinet), vl - 5);
       if (!stopZone && (!city || i % 3 === 0)) {
         const variant = Math.abs(i) % 2;
         place(
           s,
           object("grove" + variant, () => grove(variant)),
-          i % 3 === 0 ? -12 : opt.dual ? 15 : 11,
+          i % 3 === 0 ? vl - 12 : vr + 11,
         );
       }
     }
@@ -425,6 +549,9 @@ function generate(r, selected, opt) {
           120,
         ),
         style = (Math.abs(x) + s) % 5;
+      const nearby = layout?.blocks[Math.round((s + offset) / 25)];
+      if (nearby && x + w / 2 > nearby.left - 4 && x - w / 2 < nearby.right + 4)
+        continue;
       place(
         s + offset,
         object("b" + [w, d, h, style].join("_"), () => {
@@ -496,24 +623,27 @@ function generate(r, selected, opt) {
       g.font = "bold 82px sans-serif";
       g.fillText(name, 256, 155, 480);
     });
-    place(
-      at - 15,
-      object(
-        sign,
-        () =>
-          box(-4.1, 1, 0, 0.1, 2, 0.1, grey) +
-          face(
-            [
-              [-5.6, 2, 0],
-              [-2.4, 2, 0],
-              [-2.4, 3.6, 0],
-              [-5.6, 3.6, 0],
-            ],
-            white,
-            sign,
-          ),
-      ),
-    );
+    const stop = layout?.stations[j] || { side: -1 };
+    if (stop.side)
+      place(
+        at - 15,
+        object(
+          sign,
+          () =>
+            box(-4.1, 1, 0, 0.1, 2, 0.1, grey) +
+            face(
+              [
+                [-5.6, 2, 0],
+                [-2.4, 2, 0],
+                [-2.4, 3.6, 0],
+                [-5.6, 3.6, 0],
+              ],
+              white,
+              sign,
+            ),
+        ),
+        stop.side > 0 ? (stop.narrow ? 6.8 : 8) : stop.narrow ? 1 : 0,
+      );
     if (selected.has(j)) {
       add(
         at - 175,
@@ -521,7 +651,9 @@ function generate(r, selected, opt) {
           name.replace(/[,;()=]/g, " ") +
           ";S;" +
           (j === r.list.length - 1 ? "T" : "") +
-          ";0;-1;0;0;;20;100",
+          ";0;" +
+          (stop.side || -1) +
+          ";0;0;;20;100",
       );
       add(at, ".Stop 1;5;5;0");
     }
@@ -531,7 +663,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.4 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.5 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...(opt.sky
       ? [
@@ -544,6 +676,12 @@ function generate(r, selected, opt) {
     "With Structure",
     ".Rail(0) " + code + "\\rail.csv",
     ".Rail(1) " + code + "\\concrete.csv",
+    ...(layout
+      ? [
+          ".Rail(2) " + code + "\\adjacent.csv",
+          ".Rail(3) " + code + "\\adjSlab.csv",
+        ]
+      : []),
     ".Ground(0) " + code + "\\ground.csv",
     ...[...ids].map(
       ([k, id]) => ".FreeObj(" + id + ") " + code + "\\" + k + ".csv",

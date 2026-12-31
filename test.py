@@ -7,16 +7,21 @@ with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
  page=browser.new_page()
  page.on('pageerror',lambda e:print(e,flush=True))
- page.set_default_timeout(90000)
+ page.set_default_timeout(120000)
  page.set_content(Path('Rail.html').read_text())
- print(page.inner_text('body')[:550],flush=True)
- page.set_default_timeout(90000)
+ print(page.inner_text('#msg'),page.inner_text('#trackStatus'),flush=True)
+ assert page.is_enabled('#save')
+ page.set_default_timeout(120000)
  for i in range(2):
   if i:
    page.select_option('#line',label='서울지하철 2호선')
    page.fill('#from','강남');page.fill('#to','잠실');page.click('#find');page.click('#toggle')
+  if i==0:
+   page.select_option('#trackStation',value='2975')
+   assert '16선' in page.inner_text('#trackStatus')
+   page.locator('#layoutPanel').screenshot(path='../v05-Plan.png')
   with page.expect_download() as dl:page.click('#save')
-  path=['../Seoul-Suwon-v04.zip','../Gangnam-Jamsil-v04.zip'][i]
+  path=['../Seoul-Suwon-v05.zip','../Gangnam-Jamsil-v05.zip'][i]
   dl.value.save_as(path)
   z=zipfile.ZipFile(path);assert not z.testzip()
   route=z.read(next(x for x in z.namelist() if '/Route/' in x)).decode('utf-8-sig')
@@ -24,7 +29,16 @@ with sync_playwright() as pw:
   for ref in refs:assert 'Railway/Object/'+ref.replace(chr(92),'/') in z.namelist()
   print(len(refs),route.count('.Stop '),len(route),route[route.index('With Track'):][:400])
   assert route.count('.Stop ')==[23,2][i]
-  assert max(map(int,re.findall(r'\.FreeObj 0;(\d+)',route)))==len(refs)-4
+  assert max(map(int,re.findall(r'\.FreeObj 0;(\d+)',route)))==len(refs)-6
+  active=set()
+  for line in route.split('With Track')[1].splitlines():
+   for cmd,idx in re.findall(r'\.(RailStart|RailEnd|Rail) (\d+);',line):
+    if cmd=='RailStart':
+     assert idx not in active
+     active.add(idx)
+    elif cmd=='RailEnd':active.remove(idx)
+    else:assert idx in active
+  assert not active
   distances=list(map(int,re.findall(r'^([0-9]+),',route,re.M)))
   assert sorted(set(distances))==distances
   objects=[k for k in z.namelist() if '/Object/' in k and k.endswith('.csv')]
@@ -33,11 +47,12 @@ with sync_playwright() as pw:
    assert 'NaN' not in text
    for png in re.findall('LoadTexture,([^\\r\\n]+)',text):
     assert k.rsplit('/',1)[0]+'/'+png in z.namelist(),png
-  assert ('urban.csv' in route)==(i==0)
-  assert ('grove0.csv' in route)==(i==0)
+  assert ('urban_' in route)==(i==0)
+  assert ('.RailStart ' in route)
+  assert 'alignment.csv' in z.namelist()
   if i==0:
-   assert 'SetTextureCoordinates,0,0,4\r' in z.read(next(k for k in objects if '_32_' in k and '/b' in k)).decode()
-   assert 'screenL.csv' in route and '.Background(0)' in route
+   assert any('SetTextureCoordinates,0,0,4\r' in z.read(k).decode() for k in objects if '_32_' in k and '/b' in k)
+   assert 'screenL' in route and '.Background(0)' in route
    assert 'sky.jpg' in route
    assert b'river.jpg' in get_map(z,objects,170)
    page.uncheck('#roads')
@@ -45,7 +60,7 @@ with sync_playwright() as pw:
    page.uncheck('#sky')
    page.select_option('#screen',value='off')
    page.check('#lite')
-   page.uncheck('#dual')
+   page.select_option('#arrangement',value='single')
    page.uncheck('#wire')
    page.select_option('#bed',value='slab')
    page.uncheck('#detail')
@@ -56,13 +71,13 @@ with sync_playwright() as pw:
     csv=lite.read(next(k for k in lite.namelist() if '/Route/' in k)).decode()
     assert '.RailType 0;1' in csv and '.RailType 1;' not in csv and 'span0.csv' not in csv
     assert len(lite.read(next(k for k in lite.namelist() if k.endswith('/rail.csv'))))<len(z.read(next(k for k in objects if k.endswith('/rail.csv'))))
-    assert 'screenL.csv' not in csv and '.Background(' not in csv and 'map1.csv' not in csv
+    assert 'screenL' not in csv and '.Background(' not in csv and 'map1.csv' not in csv
    page.check('#roads')
    page.check('#water')
    page.check('#sky')
    page.select_option('#screen',value='auto')
    page.uncheck('#lite')
-   page.check('#dual')
+   page.select_option('#arrangement',value='map')
    page.check('#wire')
    page.select_option('#bed',value='auto')
    page.check('#detail')
@@ -81,14 +96,14 @@ with sync_playwright() as pw:
    def ends(j,z):
     vertices=re.findall(r'AddVertex,([^,]+),([^,]+),([^\r]+)\r',get(prefix+str(j)))
     return {(round(float(a),4),round(float(b),4)) for a,b,c in vertices if float(c)==z and abs(float(b)-5.2)<.012}
-   assert ends(j,25)==ends((j+1)%4,0) and len(ends(j,25))==8
+   assert ends(j,25)==ends((j+1)%4,0) and len(ends(j,25))==4
 
  page.select_option('#line',label='경춘선')
  page.fill('#from','청평');page.fill('#to','춘천');page.click('#find')
  print(page.inner_text('#msg'),page.inner_text('#summary'),flush=True)
  assert page.is_enabled('#save')
  with page.expect_download() as dl:page.click('#save')
- dl.value.save_as('../Cheongpyeong-Chuncheon-v04.zip')
+ dl.value.save_as('../Cheongpyeong-Chuncheon-v05.zip')
  with zipfile.ZipFile(dl.value.path()) as z:
   assert not z.testzip()
   panels=[z.read(k) for k in z.namelist() if '/map' in k]

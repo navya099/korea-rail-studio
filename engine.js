@@ -162,7 +162,7 @@ function route(start, end, prefer) {
         });
     }
   }
-  return { path, list, buildings, nearest, len: Math.round(len) };
+  return { seq, path, list, buildings, nearest, len: Math.round(len) };
 }
 // Approximate the diameter of each named connected component with two tree traversals.
 function endpoints(line) {
