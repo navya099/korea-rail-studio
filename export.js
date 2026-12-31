@@ -8,7 +8,9 @@ function face(vertices, color, texture = "", u = 1, v = 1) {
       ...(texture
         ? [
             "GenerateNormals",
-            "LoadTexture," + texture + ".png",
+            "LoadTexture," +
+              texture +
+              (Object.hasOwn(materials, texture) ? ".jpg" : ".png"),
             "SetTextureCoordinates,0,0," + v,
             "SetTextureCoordinates,1," + u + "," + v,
             "SetTextureCoordinates,2," + u + ",0",
@@ -86,39 +88,12 @@ function generate(r, selected, opt) {
   }
   const place = (s, id, x = 0, y = 0, rot = 0) =>
     add(s, ".FreeObj 0;" + [id, x, y, rot].join(";"));
-  files[folder + "ballast.png"] = texture((g) => {
-    let seed = 71;
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    g.fillStyle = "#77716c";
-    g.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 18000; i++) {
-      const v = Math.floor(random() * 90) + 63;
-      g.fillStyle = "rgb(" + v + "," + (v - 4) + "," + (v - 9) + ")";
-      g.fillRect(
-        random() * 512,
-        random() * 256,
-        2 + random() * 5,
-        2 + random() * 4,
-      );
-    }
-  });
-  let track = box(-1.8, -0.47, 0, 3.6, 0.25, 25, "108,102,96");
-  for (let i = 0; i < 10; i++)
-    track += face(
-      [
-        [-1.8, -0.215, i * 2.5],
-        [1.8, -0.215, i * 2.5],
-        [1.8, -0.215, i * 2.5 + 2.5],
-        [-1.8, -0.215, i * 2.5 + 2.5],
-      ],
-      white,
-      "ballast",
+  for (const [name, encoded] of Object.entries(materials))
+    files[folder + name + ".jpg"] = Uint8Array.from(atob(encoded), (v) =>
+      v.charCodeAt(0),
     );
-  for (let i = 0; i < 40; i++)
-    track += box(-1.28, -0.22, i * 0.625, 2.56, 0.1, 0.24, grey);
-  for (const x of [-0.7175, 0.7175])
-    track += box(x - 0.037, -0.12, 0, 0.074, 0.12, 25, "181,190,196");
-  write(folder + "rail.csv", track);
+  write(folder + "rail.csv", railModel(false, opt.lite));
+  write(folder + "concrete.csv", railModel(true, opt.lite));
   function noise(seed) {
     return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   }
@@ -174,20 +149,6 @@ function generate(r, selected, opt) {
       box(-3, -0.5, 0, 0.2, 1.1, 25, grey) +
       box(right - 0.7, -0.5, 0, 0.2, 1.1, 25, grey) +
       box(-1, -10, 10, right - 1, 9, 3, grey),
-  );
-  const wire = object(
-    "wire",
-    () =>
-      box(-0.014, 5.2, 0, 0.028, 0.028, 25, dark) +
-      (opt.dual ? box(3.986, 5.2, 0, 0.028, 0.028, 25, dark) : ""),
-  );
-  const post = object(
-    "pole",
-    () =>
-      box(-3, -0.5, 0, 0.18, 7, 0.2, grey) +
-      box(-3, 6, 0, right - 1.8, 0.13, 0.1, dark) +
-      box(-0.05, 5.2, 0, 0.1, 0.8, 0.1, dark) +
-      (opt.dual ? box(3.95, 5.2, 0, 0.1, 0.8, 0.1, dark) : ""),
   );
   const platform = object(
     "platform",
@@ -310,7 +271,7 @@ function generate(r, selected, opt) {
     box(-0.62, 1.13, 0, 1.24, 0.09, 0.8, dark) +
     box(-0.02, -0.2, 0.065, 0.04, 1.3, 0.025, dark);
   const offset = 250;
-  add(0, ".RailType 0;0");
+  let lastRail = -1;
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
   add(0, ".Ground 0");
   if (r.path[0].w[1] !== 2) add(0, ".Height 0.5");
@@ -364,9 +325,31 @@ function generate(r, selected, opt) {
         add(s - 25, ".Height 0.5");
       add(s, ".Height 10");
     } else if (r.path[i - 1]?.w[1] === 2) add(s, ".Height 0.5");
+    const rail = Number(
+      opt.bed === "slab" || (opt.bed !== "gravel" && type === 1),
+    );
+    if (rail !== lastRail) {
+      add(s, ".RailType 0;" + rail);
+      if (opt.dual) add(s, ".RailType 1;" + rail);
+      lastRail = rail;
+    }
     if (opt.wire) {
-      place(s, wire);
-      if (i % 2 === 0 && !stopZone && type !== 1) place(s, post);
+      const phase = (s / 25) % 4;
+      place(
+        s,
+        object((type === 1 ? "rigid" : "span") + phase, () =>
+          span(phase, opt.dual, type === 1, opt.lite),
+        ),
+      );
+      if (type !== 1 && phase % 2 === 0) {
+        const style = stopZone ? "portal" : type === 2 ? "bridgePole" : "mast";
+        place(
+          s,
+          object(style + phase, () =>
+            support(phase, opt.dual, stopZone, type === 2, opt.lite),
+          ),
+        );
+      }
     }
     if (opt.detail && type === 0) {
       const city = urban.has(i) || stopZone;
@@ -561,10 +544,11 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.2 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.3 / © OpenStreetMap contributors",
     ".Gauge 1435",
     "With Structure",
     ".Rail(0) " + code + "\\rail.csv",
+    ".Rail(1) " + code + "\\concrete.csv",
     ".Ground(0) " + code + "\\ground.csv",
     ...[...ids].map(
       ([k, id]) => ".FreeObj(" + id + ") " + code + "\\" + k + ".csv",

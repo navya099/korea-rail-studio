@@ -13,7 +13,7 @@ with sync_playwright() as pw:
    page.select_option('#line',label='서울지하철 2호선')
    page.fill('#from','강남');page.fill('#to','잠실');page.click('#find');page.click('#toggle')
   with page.expect_download() as dl:page.click('#save')
-  path=['../Seoul-Suwon-v02.zip','../Gangnam-Jamsil-v02.zip'][i]
+  path=['../Seoul-Suwon-v03.zip','../Gangnam-Jamsil-v03.zip'][i]
   dl.value.save_as(path)
   z=zipfile.ZipFile(path);assert not z.testzip()
   route=z.read(next(x for x in z.namelist() if '/Route/' in x)).decode('utf-8-sig')
@@ -21,7 +21,7 @@ with sync_playwright() as pw:
   for ref in refs:assert 'Railway/Object/'+ref.replace(chr(92),'/') in z.namelist()
   print(len(refs),route.count('.Stop '),len(route),route[route.index('With Track'):][:400])
   assert route.count('.Stop ')==[23,2][i]
-  assert max(map(int,re.findall(r'\.FreeObj 0;(\d+)',route)))==len(refs)-3
+  assert max(map(int,re.findall(r'\.FreeObj 0;(\d+)',route)))==len(refs)-4
   distances=list(map(int,re.findall(r'^([0-9]+),',route,re.M)))
   assert sorted(set(distances))==distances
   objects=[k for k in z.namelist() if '/Object/' in k and k.endswith('.csv')]
@@ -34,10 +34,36 @@ with sync_playwright() as pw:
   assert ('grove0.csv' in route)==(i==0)
   if i==0:
    assert 'SetTextureCoordinates,0,0,4\r' in z.read(next(k for k in objects if '_32_' in k and '/b' in k)).decode()
+   page.check('#lite')
+   page.uncheck('#dual')
+   page.uncheck('#wire')
+   page.select_option('#bed',value='slab')
    page.uncheck('#detail')
    page.uncheck('#scene')
    with page.expect_download() as small:page.click('#save')
    with zipfile.ZipFile(small.value.path()) as lite:
     assert not any(re.search(r'/(grove|urban|rural|wall|cabinet)',n) for n in lite.namelist())
+    csv=lite.read(next(k for k in lite.namelist() if '/Route/' in k)).decode()
+    assert '.RailType 0;1' in csv and '.RailType 1;' not in csv and 'span0.csv' not in csv
+    assert len(lite.read(next(k for k in lite.namelist() if k.endswith('/rail.csv'))))<len(z.read(next(k for k in objects if k.endswith('/rail.csv'))))
+   page.uncheck('#lite')
+   page.check('#dual')
+   page.check('#wire')
+   page.select_option('#bed',value='auto')
    page.check('#detail')
    page.check('#scene')
+
+  def get(name):
+   return z.read(next(k for k in objects if k.endswith('/'+name+'.csv'))).decode('utf-8-sig')
+  assert get('rail').count('LoadTexture,tie.jpg')==40
+  for key in ['rail','concrete']:
+   track=get(key)
+   for x in [-.7175,.7175]:
+    assert any(abs(float(v)-x)<1e-6 for v in re.findall(r'AddVertex,([^,]+),0,0\r',track))
+  assert '.RailType 0;'+str(i) in route
+  for j in range(4):
+   prefix='rigid' if i else 'span'
+   def ends(j,z):
+    vertices=re.findall(r'AddVertex,([^,]+),([^,]+),([^\r]+)\r',get(prefix+str(j)))
+    return {(round(float(a),4),round(float(b),4)) for a,b,c in vertices if float(c)==z and abs(float(b)-5.2)<.012}
+   assert ends(j,25)==ends((j+1)%4,0) and len(ends(j,25))==8

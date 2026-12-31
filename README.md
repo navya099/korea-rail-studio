@@ -1,8 +1,8 @@
-# Korea Rail Studio 0.2 한국어 사용 안내
+# Korea Rail Studio 0.3 한국어 사용 안내
 
 ## 시작하기
 
-1. Windows 10/11 x64에서 KoreaRailStudio-v02.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
+1. Windows 10/11 x64에서 KoreaRailStudio-v03.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
 2. 첫 화면에서 서울 · 경부선 → 수원 · 경부선을 확인합니다. 다른 구간은 우선 경유 노선을 고르고 두 입력란에 역 이름을 입력해 목록에서 선택한 뒤 ‘경로 찾기’를 누릅니다. 예를 들어 서울지하철 2호선에서 강남 → 잠실을 선택할 수 있습니다. 우선 노선은 탐색 비용을 낮춥니다. 다른 선로도 경유할 수 있으므로 결과를 확인하세요.
 3. 역 자료가 없으면 ‘노선 양 끝 추정’을 누릅니다. 해당 명칭의 연결된 긴 구간에 가상 A, B역을 둡니다. 지선, 순환선 전체나 공식 기종점을 보장하지 않습니다. 100 m 미만 구간은 지원하지 않습니다.
 4. 정차역과 옵션을 조정하고 ‘OpenBVE 노선 ZIP 저장’을 누릅니다. 체크 해제한 중간역의 승강장은 남아 있습니다. 긴 구간은 다운로드 시작까지 시간이 걸립니다.
@@ -22,7 +22,7 @@
 파생 철도·건물 데이터는 ODbL 1.0 조건으로 제공합니다. https://opendatacommons.org/licenses/odbl/1-0/
 network.gz는 gzip JSON 배열이며 좌표와 DEM 고도, 선로 명칭, 선로 구간, 역, 건물, DEM 타일 순입니다. 고도 자료 출처는 TERRAIN.txt, fflate 0.8.2 라이선스는 LICENSE-fflate에 포함합니다. 배포 시 출처와 해당 라이선스를 함께 유지하세요.
 
-소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v02.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
+소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v03.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
 
 내장 DB를 갱신하려면 osmium, scipy, numpy, pillow를 설치한 뒤 python extract.py south-korea.osm.pbf, python scenery.py south-korea.osm.pbf, python terrain.py 순으로 실행하고 terrain.gz를 network.gz로 바꿉니다. 이후 다시 빌드합니다. 지형 다운로드에는 네트워크가 필요합니다.
 
@@ -32,3 +32,14 @@ network.gz는 gzip JSON 배열이며 좌표와 DEM 고도, 선로 명칭, 선로
 - 선로변 배수로·울타리·수목 옵션은 지상 구간에만 적용됩니다. 건물 밀집 구간과 승강장 주변에는 울타리를, 일부 구간에는 설비함을 배치합니다. 실제 시설물 위치가 아닌 절차적 장식입니다. 프레임이 낮아지면 이 옵션을 끄고 다시 생성하세요.
 - 승강장 벤치와 지붕 보강재를 추가하고 지면에 질감을 넣었습니다. 교량 진입 직전에는 지면 높이를 지정해 긴 지상 구간에서 땅이 서서히 내려가는 현상을 줄였습니다.
 - 이전 버전의 ZIP은 바뀌지 않습니다. 개선 사항을 적용하려면 새 버전에서 다시 생성하세요.
+
+## 0.3 궤도와 전차선
+
+- 이전 버전에서 생성한 노선은 자동으로 바뀌지 않습니다. 새 ZIP을 생성한 후 Route와 Object를 함께 풀어 주세요.
+- 기본값은 지상·교량에 자갈도상, OSM 터널 구간에 콘크리트 도상을 배치합니다. 지상 고속선이나 지하 자갈도상 등 실제 사양에 맞춰 전 구간을 한 가지로 고정할 수 있습니다.
+- 레일 안쪽 간격 1,435 mm, 머리 폭 73 mm, 레일 높이 172 mm를 기준으로 한 근사 모델입니다. 25 m에 콘크리트 침목 40개가 들어갑니다. 체결구는 단순화한 스프링과 표면 무늬를 결합합니다. 쇄석과 마모, 녹은 코드로 만든 질감입니다.
+- 지상 전차선은 높이 5.2 m, 좌우 편위 ±200 mm, 지지 간격 50 m로 가정합니다. 조가선은 중앙에서 약 370 mm 처지고 드로퍼는 기본 5 m 간격입니다. 역에는 문형 지지대, 터널에는 강체 전차선 모델을 적용합니다. 비전철 구간은 ‘전차선과 지지대 배치’를 해제하세요.
+- 모두 시각적 근사치입니다. 노선별 실제 설계도, 분기기, 전기 구분 장치, 차량 팬터그래프와의 접촉 물리는 반영하지 않습니다. 곡선이나 구조물 전환부에서는 25 m 단위로 만든 오브젝트의 이음새가 보일 수 있습니다.
+- 성능이 낮으면 ‘경량 모드’를 켜고 다시 생성하세요. 레일 단면을 단순화하고 돌출 체결구와 일부 애자를 생략하며 조가선 분할 수를 줄입니다. 프레임 향상 폭은 측정하지 않았습니다.
+- 두 미리보기는 서울~수원 ZIP의 CSV와 이미지로 구성한 직선 시험 장면을 Blender에서 렌더링했습니다. 실제 노선의 특정 위치나 RouteViewer 화면이 아닙니다. OpenBVE의 조명과 질감은 다르게 보일 수 있습니다.
+- assets의 JPG는 재빌드 시 그대로 사용할 수 있습니다. 재생성은 numpy, scipy, pillow를 설치하고 python materials.py를 실행합니다. 샘플 ZIP을 생성한 뒤 Blender 4.3에서 blender -b -P preview.py로 미리보기를 만듭니다.
