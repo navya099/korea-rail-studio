@@ -11,7 +11,7 @@ for sample, expected in [
     ('Seoul-Yeongdeungpo', {'서울': -7307085, '용산': 210309806}),
     ('Cheongnyangni-Hoegi', {'청량리': 330258689}),
 ]:
-    with ZipFile(Path('..') / (sample + '-v015.zip')) as z:
+    with ZipFile(Path('..') / (sample + '-v016.zip')) as z:
         rows = list(csv.DictReader(z.read('halls.csv').decode('utf-8-sig').splitlines()))
         route = z.read(next(p for p in z.namelist() if '/Route/' in p)).decode()
         root = next(p for p in z.namelist() if p.endswith('/rail.csv')).rsplit('/',1)[0]+'/'

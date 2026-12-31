@@ -17,36 +17,14 @@ function district(r, opt, rows, files, folder, write, noise, grove) {
     "osm_id,kind,station,anchor_m,lateral_m,local_z_m,trees,parking_bays,shelters",
   ];
   const paint = (name, fn) => (files[folder + name + ".png"] = texture(fn));
-  const rnd = noise(1624);
-  for (const [name, shade, cols] of [
-    ["granite", 182, 16],
-    ["court", 143, 8],
-    ["lot", 87, 0],
-  ]) {
-    paint(name, (g) => {
-      g.fillStyle = "#55585a";
-      g.fillRect(0, 0, 512, 256);
-      if (cols)
-        for (let j = 0; j < cols; j++)
-          for (let i = 0; i < cols; i++) {
-            const c =
-              shade +
-              Math.floor(rnd() * 17) -
-              (i % 8 === 0 || j % 8 === 0 ? 27 : 0);
-            g.fillStyle = "rgb(" + [c, c + 1, c - 2] + ")";
-            g.fillRect(
-              (i * 512) / cols,
-              (j * 256) / cols,
-              512 / cols - 1,
-              256 / cols - 1,
-            );
-          }
-      for (let i = 0; i < 22000; i++) {
-        g.fillStyle = i % 2 ? "#24262b28" : "#fffaf428";
-        g.fillRect(rnd() * 512, rnd() * 256, 2, 1);
+  if (opt.roads)
+    for (const blue of [false, true])
+      for (const end of [false, true]) {
+        files[folder + "bus" + Number(blue) + Number(end) + ".png"] = busSkin(
+          blue,
+          end,
+        );
       }
-    });
-  }
   for (const [key, title, bg] of [
     ["bus", "BUS   버스", "#164a83"],
     ["taxi", "TAXI   택시", "#e98c23"],
@@ -97,10 +75,10 @@ function district(r, opt, rows, files, folder, write, noise, grove) {
       const zs = [...new Set(p.map((v) => v[1]))].sort((a, b) => a - b);
       if (zs.length > 140 || zs.at(-1) - zs[0] > 600) continue;
       const [tex, y] = {
-        block: ["court", -0.45],
+        block: ["concrete_wall_004", -0.45],
         green: ["field", -0.42],
-        parking: ["lot", -0.37],
-        square: ["granite", -0.31],
+        parking: ["clean_asphalt", -0.37],
+        square: ["concrete_pavement_02", -0.31],
       }[kind];
       // Estimated hardscape around mapped squares, clipped away from tracks.
       // Extents [inward, outward, half length] in metres from the OSM centroid.
@@ -125,8 +103,13 @@ function district(r, opt, rows, files, folder, write, noise, grove) {
             (b - a) / 10,
             half / 4,
           );
-        apron(inner, outer, -0.395, "court");
-        apron(Math.abs(x) + 14, Math.abs(x) + outside * 0.8, -0.382, "lot");
+        apron(inner, outer, -0.395, "concrete_wall_004");
+        apron(
+          Math.abs(x) + 14,
+          Math.abs(x) + outside * 0.8,
+          -0.382,
+          "clean_asphalt",
+        );
         if (id === 782906487) {
           // Long pedestrian islands along Hangang-daero
           for (const d of [12, 30, 56]) {
@@ -275,8 +258,68 @@ function district(r, opt, rows, files, folder, write, noise, grove) {
           "38,57,69",
         );
         if (bus) {
-          for (let j = 1; j < 10; j += 1.5)
-            slab(left, front + j, y, w, 1.23, 0.11, dark);
+          const skin = "bus" + (id % 2);
+          for (const side of [-1, 1]) {
+            const a = left + (side > 0 ? w + 0.02 : -0.02),
+              b = front + (side > 0 ? d + 0.02 : -0.02);
+            plane(
+              [
+                [a, 0.19, front],
+                [a, 0.19, front + d],
+                [a, 2.76, front + d],
+                [a, 2.76, front],
+              ],
+              skin + "0",
+            );
+            plane(
+              [
+                [left, 0.19, b],
+                [left + w, 0.19, b],
+                [left + w, 2.76, b],
+                [left, 2.76, b],
+              ],
+              skin + "1",
+            );
+            for (const f of [0.22, 0.82]) {
+              const centre = front + d * f;
+              const edge = (k) => [
+                a + 0.03 * side,
+                0.17 + 0.48 * Math.sin((k * Math.PI) / 6),
+                centre + 0.48 * Math.cos((k * Math.PI) / 6),
+              ];
+              for (let k = 0; k < 12; k += 2)
+                plane(
+                  [
+                    [a + 0.03 * side, 0.17, centre],
+                    edge(k),
+                    edge(k + 1),
+                    edge(k + 2),
+                  ],
+                  "",
+                  1,
+                  1,
+                  "24,27,29",
+                );
+              slab(
+                a + 0.04 * side - 0.01,
+                centre - 0.17,
+                0,
+                0.02,
+                0.34,
+                0.34,
+                grey,
+              );
+            }
+          }
+          slab(
+            left - 0.18,
+            front - 0.12,
+            -0.32,
+            w + 0.36,
+            0.025,
+            d + 0.24,
+            "32,34,38",
+          );
           slab(left, front, 2.45, w, 0.32, d, white);
           slab(left + 0.51, front + 3, 2.77, 1.46, 0.24, 3.4, grey);
           slab(left, front, 1.05, w, 0.14, d, white);

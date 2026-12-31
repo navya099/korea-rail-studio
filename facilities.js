@@ -132,9 +132,22 @@ function roadside(r, opt, files, folder, object, place, write, noise) {
         g.fillStyle = ["#27654b", "#cb5431", "#175884", "#45382e"][i];
         g.fillRect(0, 0, 512, 256);
         g.fillStyle = "#fff7e3";
-        g.font = "bold 128px sans-serif";
+        g.fillRect(22, 15, 468, 3);
+        g.fillRect(22, 232, 468, 3);
+        g.font = "bold 35px sans-serif";
         g.textAlign = "center";
-        g.fillText(label, 256, 170, 454);
+        g.fillText(
+          ["PHARMACY", "FRESH FOOD", "공인중개사", "COFFEE & TEA"][i],
+          256,
+          211,
+          412,
+        );
+        g.shadowBlur = 6;
+        g.shadowOffsetY = 6;
+        g.shadowColor = "#121b25";
+        g.font = "bold 119px sans-serif";
+        g.textAlign = "center";
+        g.fillText(label, 256, 145, 454);
       });
     }
   return { record, finish, byPosition, use: (v) => roadsideData?.map.get(v) };

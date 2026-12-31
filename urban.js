@@ -58,6 +58,11 @@ function facadeTexture(kind, variant, noise) {
     const bays = kind === "square" ? 8 : broad ? 8 : 4;
     for (let j = 0; j < 2; j++) {
       const y = 128 * j;
+      // Recess shadows, individual blinds and coloured spandrels.
+      const soffit = g.createLinearGradient(0, y, 0, y + 26);
+      soffit.addColorStop(0, "#12191f68");
+      soffit.addColorStop(1, "#10162000");
+      fill(soffit, 0, y, 512, 26);
       fill("#1d2b354d", 0, y, 512, 7);
       fill("#ffffff66", 0, y + 7, 512, 3);
       if (kind === "factory")
@@ -83,13 +88,32 @@ function facadeTexture(kind, variant, noise) {
             w - 5,
             h * rnd(),
           );
+        if (rnd() < 0.39) {
+          const n = 5 + Math.floor(rnd() * 15);
+          for (let t = 0; t < n; t++)
+            fill("#dfd8bf65", x + 1, top + 3 + t * 3, w - 2, 1.8);
+        }
+        fill("#06172050", x, top, w, 7);
         fill("#b5c3ca", x, top, 2, h);
+        fill("#101b20a0", x + w - 3, top, 3, h);
+        if (!broad) fill("#ecede688", x - 4, top + h + 2, w + 8, 3);
         if (!broad && kind !== "square") fill("#c2ced2", x + w / 2, top, 4, h);
         if (kind === "residence" || kind === "apartment") {
           for (let v = x; v < x + w; v += 10) fill("#c2cdd2", v, y + 78, 2, 30);
           fill("#8b969e", x - 4, y + 77, w + 8, 4);
           fill("#f6f4ef", x - 5, y + 108, w + 10, 5);
           fill("#28364277", x - 5, y + 113, w + 10, 6);
+          if (rnd() < 0.62) {
+            fill("#242a307f", x + 3, y + 84, 45, 30);
+            fill("#d8d8cf", x, y + 80, 44, 28);
+            g.fillStyle = "#6d7372";
+            g.beginPath();
+            g.arc(x + 15, y + 94, 11, 0, 2 * Math.PI);
+            g.fill();
+            for (let t = 0; t < 7; t++)
+              fill("#bac1bc", x + 4, y + 85 + t * 3, 22, 1);
+            fill("#ad9d88", x + 31, y + 84, 9, 4);
+          }
         }
         if (kind === "fins")
           for (let v = x; v < x + w; v += 12) fill("#e2e2d9", v, top, 5, h);
@@ -269,7 +293,14 @@ function urbanBuildings(
           v,
         );
       }
-      const tone = nx * 0.45 + nz * 0.7 > 0 ? white : "219,227,235";
+      const sun = clamp(0.73 + 0.27 * (nx * 0.6 + nz * 0.8), 0.55, 1);
+      const tone = [241, 246, 255].map((v) => Math.round(v * sun)).join(",");
+      if (near && len > 4 && level === 0) {
+        panel(
+          [pt(0, -0.16), pt(1, -0.16), pt(1, -0.16, 1.4), pt(0, -0.16, 1.4)],
+          "32,34,37,96",
+        );
+      }
       wall(-2, 0, 0, "119,121,117");
       wall(
         0,
@@ -281,6 +312,22 @@ function urbanBuildings(
         repeats,
       );
       if (!near || len < 4) continue;
+      if (use === 1 && len > 11) {
+        for (let y = 3; y < h - 2; y += 6) {
+          const end = 0.11 + 1.1 / len;
+          wall(y + 0.3, y + 1.03, 0.64, "212,213,204", "", 1, 1, 0.11, end);
+          wall(y + 0.4, y + 0.91, 0.66, "82,93,96", "", 1, 1, 0.12, end - 0.01);
+          panel(
+            [
+              pt(0.11, y + 1.03),
+              pt(end, y + 1.03),
+              pt(end, y + 1.03, 0.64),
+              pt(0.11, y + 1.03, 0.64),
+            ],
+            white,
+          );
+        }
+      }
       wall(h - 0.34, h + 0.36, 0.035, "209,213,211");
       if (use === 2 && len > 6) {
         wall(
@@ -536,32 +583,7 @@ function streetFurniture(point, length, w, bridge, ids, claimed, seed) {
     const paint = ["222,228,230", "54,72,89", "181,187,185", "235,143,57"][
       seed % 4
     ];
-    prism(x - 0.895, z - 2.15, 0.2, 1.79, 4.3, 0.61, paint);
-    prism(x - 0.79, z - 1.35, 0.81, 1.58, 2.7, 0.61, "42,62,76");
-    prism(x - 0.8, z - 1.35, 1.42, 1.6, 2.7, 0.075, paint);
-    for (const sign of [-1, 1]) {
-      const q = x + sign * 0.89;
-      for (const d of [-1.45, 1.45])
-        prism(q - 0.085, z + d - 0.31, 0.01, 0.17, 0.62, 0.57, "36,38,40");
-      prism(
-        x + sign * 0.59 - 0.17,
-        z - 2.18,
-        0.52,
-        0.34,
-        0.06,
-        0.18,
-        side < 0 ? "181,42,31" : white,
-      );
-      prism(
-        x + sign * 0.59 - 0.17,
-        z + 2.12,
-        0.52,
-        0.34,
-        0.06,
-        0.18,
-        side > 0 ? "181,42,31" : white,
-      );
-    }
+    mesh += vehicleDetails(point, x, z, side, paint);
     car = 1;
   }
   return { mesh, marks, lamp, car };

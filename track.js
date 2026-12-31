@@ -21,12 +21,18 @@ function railModel(slab, lite) {
     mesh += box(-1.61, -0.5, 0, 3.22, 0.21, 25, "122,120,115");
     mesh += face(strip(-1.61, -0.288, 1.61, -0.288), white, "slab", 2, 16);
   } else {
-    mesh += face(strip(-1.65, -0.252, 1.65, -0.252), white, "bed", 1, 10);
+    mesh += face(
+      strip(-1.65, -0.252, 1.65, -0.252),
+      lite ? white : "143,135,132",
+      lite ? "bed" : "gravel_floor_02",
+      2,
+      15,
+    );
     for (const s of [-1, 1])
       mesh += face(
         strip(1.65 * s, -0.252, 2 * s, -0.5),
-        white,
-        "ballast",
+        lite ? white : "159,154,152",
+        lite ? "ballast" : "gravel_floor_02",
         0.14,
         10,
       );
@@ -47,7 +53,13 @@ function railModel(slab, lite) {
         [1.25, top, r],
         [-1.25, top, r],
       ],
-      white,
+      [
+        "215,211,201",
+        "237,237,231",
+        "205,202,198",
+        "228,220,209",
+        "248,246,240",
+      ][(i * 7 + (i % 3)) % 5],
       "tie",
     );
     for (const s of [-1, 1]) {

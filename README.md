@@ -1,8 +1,28 @@
-# Korea Rail Studio 0.15 한국어 사용 안내
+# Korea Rail Studio 0.16 한국어 사용 안내
+
+## 0.16 실사 재질과 도심 경관
+
+RouteViewer-Compare-v016.html에서 v0.15와 v0.16의 다섯 장면을 비교하고 사진을 눌러 확대할 수 있습니다. Windows x64 환경에서 KoreaRailStudio-v016.exe를 실행하거나 Rail.html을 브라우저에서 엽니다. 지도 건물, 지도 도로, 하늘 옵션을 켜고 경량 모드를 해제한 뒤 ZIP을 생성하세요. 기존 노선은 새 버전으로 다시 생성해야 적용됩니다.
+
+| 대상 | 반영 내용 | 제작 근거 |
+|---|---|---|
+| 자갈도상과 침목 | 쇄석 표면, 침목별 명도 차이 | [Gravel Floor 02](https://polyhaven.com/a/gravel_floor_02), [구로역 선로](https://commons.wikimedia.org/wiki/File:Korail_Line_1_Gyeongin_express_train_at_Guro.jpg) |
+| 도로와 환승 구역 | 넓은 도로와 골목 재질 구분, 별도 차선과 정지 차량 모형 | [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [청담사거리](https://commons.wikimedia.org/wiki/File:Cheongdam_Intersection.jpg) |
+| 광장과 시가지 | 보행 광장과 블록에 다른 포장 재질 적용 | [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02), [Concrete Wall 004](https://polyhaven.com/a/concrete_wall_004) |
+| 건물과 가로수 | 창문 블라인드, 실외기, 벽 방향에 따른 밝기 차이, 한글 상가 간판, 수관과 줄기, 접지 그림자 | [테헤란로 일대](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_7.jpg)와 아래 세 역 자료 |
+| 버스와 택시 | 일부 환승 지점의 차체, 전면 표시창, 측면 유리와 휠 | [지선버스](https://commons.wikimedia.org/wiki/File:Seoul_Bus_Route_7017.jpg), [간선버스](https://commons.wikimedia.org/wiki/File:Seoul_City_Bus470.jpg) |
+
+실제 사진에서 얻은 Poly Haven의 CC0 재질 5종을 원본 1K JPG로 포함합니다. 한국 사진은 배색과 형태의 참고 자료이며 직접 배포하지 않습니다. 원본과 이용 조건은 PHOTOS.txt에 기록했습니다. 한국 현장 재질을 실측한 것은 아닙니다. 간판과 버스 번호는 예시이며 실제 점포나 해당 정류장의 운행 계통을 보증하지 않습니다.
+
+하늘을 켜면 상세 모드에서 270~1,350 m 구간에 대기 원근을 적용합니다. 건물과 수목의 그림자는 모형에 고정되어 있습니다. 차량은 움직이지 않으며 가로수 잎은 교차한 평면에 표현합니다. 급곡선과 교차로에서는 포장 경계나 차선이 어긋날 수 있습니다. 청량리역 앞 일부 정류장은 보도와 겹치며, 본선과 인접선의 자갈 크기와 색감에는 차이가 있습니다.
+
+노선에 연결된 JPG만 ZIP에 포함하고, 이미 압축된 JPG는 재압축하지 않습니다. 승용차는 같은 색의 면을 묶어 내보냅니다. 실제 로딩 시간은 노선, 가시거리와 PC 사양에 따라 달라집니다. 경량 모드에서는 기존 선로 재질과 단순 도로를 사용합니다.
+
+소스에서 재생성하려면 `python build.py`와 `python test_turnouts.py --generate`를 실행하세요. `python test_details.py`로 두 샘플의 사진 재질 원본 일치, 면 인덱스, 파일 참조와 안개 설정을 확인합니다.
 
 ## 0.15 도시 지면과 역전광장
 
-Windows x64에서 KoreaRailStudio-v015.exe를 실행하거나 Rail.html을 브라우저에서 엽니다. 경량 모드를 끄고 지도 건물과 지도 도로 옵션을 켭니다. 역 주변을 살펴보려면 City-Atlas-v015.html에서 역을 선택하세요. 갈색은 보행 광장, 하늘색 점은 버스 정류장, 주황색 점은 택시 승강장입니다.
+Windows x64에서 KoreaRailStudio-v016.exe를 실행하거나 Rail.html을 브라우저에서 엽니다. 경량 모드를 끄고 지도 건물과 지도 도로 옵션을 켭니다. 역 주변을 살펴보려면 City-Atlas-v016.html에서 역을 선택하세요. 갈색은 보행 광장, 하늘색 점은 버스 정류장, 주황색 점은 택시 승강장입니다.
 
 | 역 | 광장 지도 원본 | 제작에 참고한 공개 사진 |
 |---|---|---|
@@ -20,7 +40,7 @@ Windows x64에서 KoreaRailStudio-v015.exe를 실행하거나 Rail.html을 브�
 
 ## 0.14 지도 기반 도심 건물과 도로
 
-Windows x64에서 KoreaRailStudio-v015.exe를 실행하세요. 경량 모드를 끄고 지도 건물과 지도 도로 옵션을 켠 상태로 노선을 내보내세요. 배포본의 City-Atlas-v015.html은 오프라인으로 열립니다. 서울·용산·청량리 중 한 역을 선택한 뒤 건물을 누르면 지도 ID와 높이의 근거를 확인할 수 있습니다.
+Windows x64에서 KoreaRailStudio-v016.exe를 실행하세요. 경량 모드를 끄고 지도 건물과 지도 도로 옵션을 켠 상태로 노선을 내보내세요. 배포본의 City-Atlas-v016.html은 오프라인으로 열립니다. 서울·용산·청량리 중 한 역을 선택한 뒤 건물을 누르면 지도 ID와 높이의 근거를 확인할 수 있습니다.
 
 - 서울 → 영등포에서 서울스퀘어와 서울시티타워, 용산의 아모레퍼시픽 본사와 노보텔을 확인할 수 있습니다. 청량리 → 회기에서는 SKY-L65와 힐스테이트를 확인할 수 있습니다.
 - OpenStreetMap의 건물 외곽선을 입체화하고 용도별 창호와 옥상 설비를 생성합니다. city.csv의 height_source는 지도 높이(height), 층수 환산(levels), 용도별 추정(estimate)을 구분합니다. 외곽선이 없으면 기존 단순 모형을 사용할 수 있습니다. 외장과 간판은 절차적으로 만든 근사 표현입니다.
@@ -29,7 +49,7 @@ Windows x64에서 KoreaRailStudio-v015.exe를 실행하세요. 경량 모드를 
 
 ## 0.13 한국형 역 구내와 역사 건축물
 
-Windows x64에서 KoreaRailStudio-v015.exe를 실행하고 지도 기반 배선을 선택하세요. 기본 상세 모드로 내보내면 철골 지붕과 조명, 계단, 에스컬레이터, 엘리베이터, 승강장 번호판을 볼 수 있습니다. 경량 모드에서는 일부 구조물과 편의시설을 생략합니다.
+Windows x64에서 KoreaRailStudio-v016.exe를 실행하고 지도 기반 배선을 선택하세요. 기본 상세 모드로 내보내면 철골 지붕과 조명, 계단, 에스컬레이터, 엘리베이터, 승강장 번호판을 볼 수 있습니다. 경량 모드에서는 일부 구조물과 편의시설을 생략합니다.
 
 | 샘플과 역 | RouteViewer 기준 거리 | 지도에서 가져온 정보 | 모형의 특징 |
 |---|---:|---|---|
@@ -46,11 +66,11 @@ Windows x64에서 KoreaRailStudio-v015.exe를 실행하고 지도 기반 배선�
 - ZIP의 halls.csv에 역명, 지도 객체 종류와 ID, 투영 범위, 지도상 높이와 층수, 모형 높이, 출입 시설을 배치할 블록 시작점을 기록합니다. 거리와 높이는 m 단위입니다. 블록 시작점에는 노선 앞쪽 250 m가 포함됩니다. 선상 건물 외곽선이 없으면 기존 승강장 기반 추정 통로를 사용할 수 있습니다.
 - python test_turnouts.py --generate 로 두 샘플을 생성한 뒤 python test_halls.py 로 건물 출처와 높이, 엘리베이터 배치, 텍스처 참조를 검사합니다.
 
-전체 패키지의 Station-Plans-v015.html에서 세 역의 역사, 승강장과 선로를 각각 숨기며 배치를 비교할 수 있습니다. 두 샘플 생성 후 python hall_plans.py 로 다시 만들 수 있습니다. 긴 건물은 RouteViewer에서 일찍 사라지는 현상을 줄이기 위해 진행 방향 끝 쪽 블록에 배치하고, 그 블록까지의 선형을 역산해 꼭짓점 위치를 보정합니다.
+전체 패키지의 Station-Plans-v016.html에서 세 역의 역사, 승강장과 선로를 각각 숨기며 배치를 비교할 수 있습니다. 두 샘플 생성 후 python hall_plans.py 로 다시 만들 수 있습니다. 긴 건물은 RouteViewer에서 일찍 사라지는 현상을 줄이기 위해 진행 방향 끝 쪽 블록에 배치하고, 그 블록까지의 선형을 역산해 꼭짓점 위치를 보정합니다.
 
 ## 0.12 한국형 궤도와 분기기
 
-Windows x64에서 KoreaRailStudio-v015.exe를 실행한 뒤 지도 기반 배선을 선택합니다. 배선도에서 주황색 점은 분기기로 판별한 곳, 회색 점은 나머지 연결점입니다. 거리 슬라이더로 이동하면 전후 300m 안의 분기기 수와 가장 가까운 분기기의 추정 번호가 표시됩니다.
+Windows x64에서 KoreaRailStudio-v016.exe를 실행한 뒤 지도 기반 배선을 선택합니다. 배선도에서 주황색 점은 분기기로 판별한 곳, 회색 점은 나머지 연결점입니다. 거리 슬라이더로 이동하면 전후 300m 안의 분기기 수와 가장 가까운 분기기의 추정 번호가 표시됩니다.
 
 - 경부선 서울 → 영등포에서는 서울역 250m와 용산역 2,975m를 확인하세요. 경원선 청량리 → 회기에서는 청량리역 250m에서 출발합니다. 거리에는 시작 여유 구간 250m가 포함됩니다.
 - OSM의 세 갈래 연결점에서 직진 선로와 분기 선로를 추적합니다. 표준궤 1,435mm와 레일 머리 폭 73mm를 기준으로 두 중심선의 간격이 1,508mm가 되는 위치에 크로싱을 놓습니다. 이 지점 전후 2m의 상대 기울기에서 가장 가까운 8·10·12·15번을 고르고 번호에 따라 가동 레일 모형 길이를 조절합니다.
@@ -62,7 +82,7 @@ Windows x64에서 KoreaRailStudio-v015.exe를 실행한 뒤 지도 기반 배선
 
 ## 0.11 철도 선형과 종단면
 
-Windows x64에서 KoreaRailStudio-v015.exe를 실행하거나 Rail.html을 브라우저에서 여세요. 경로를 선택하면 ‘선형과 종단면’에서 지도 지표와 추정한 선로 높이를 비교할 수 있습니다. 그래프를 클릭하거나 슬라이더를 움직이면 RouteViewer 위치, 곡선 방향, 반경, 캔트와 구배가 표시됩니다. 운전 차량은 별도입니다.
+Windows x64에서 KoreaRailStudio-v016.exe를 실행하거나 Rail.html을 브라우저에서 여세요. 경로를 선택하면 ‘선형과 종단면’에서 지도 지표와 추정한 선로 높이를 비교할 수 있습니다. 그래프를 클릭하거나 슬라이더를 움직이면 RouteViewer 위치, 곡선 방향, 반경, 캔트와 구배가 표시됩니다. 운전 차량은 별도입니다.
 
 - 지도 중심선의 방향을 연속적인 각도로 변환하고, 방향 변화의 잡음을 줄입니다. 곡률 변화가 작은 연속 구간에는 공통 반경을 사용하고 완화곡선은 25 m 단위로 반경이 달라지는 원호로 근사합니다. 설계도상의 정확한 클로소이드 길이나 접선 위치를 알 수는 없습니다.
 - 곡선의 바깥 레일을 높이는 캔트는 제한속도와 반경으로 구한 평형 캔트의 65%를 사용합니다. 최대 150 mm, 블록당 변화량은 최대 20 mm입니다. 승강장과 지도에 연결된 운행선 분기점에서 0으로 낮춥니다. 부호는 기본 OpenBVE 방식으로 곡선 방향이 결정합니다. 실제 노선의 캔트나 운전 허용속도를 나타내지 않습니다.
@@ -82,7 +102,7 @@ fit.json은 동일 경로와 구배 옵션에서 이전 알고리즘(previous_m)
 
 ## 0.10 산악 지형·교량·터널
 
-Windows x64에서 KoreaRailStudio-v015.exe 또는 Rail.html을 열고 경춘선 청평 → 춘천을 선택합니다. 지도 기반 배선과 ‘건물·고해상도 지형·사면’을 켜고 경량 모드를 해제한 상태로 내보내세요. 예제 ZIP을 사용할 때는 별도 폴더에 풀고 Railway/Route 안의 CSV를 RouteViewer로 엽니다.
+Windows x64에서 KoreaRailStudio-v016.exe 또는 Rail.html을 열고 경춘선 청평 → 춘천을 선택합니다. 지도 기반 배선과 ‘건물·고해상도 지형·사면’을 켜고 경량 모드를 해제한 상태로 내보내세요. 예제 ZIP을 사용할 때는 별도 폴더에 풀고 Railway/Route 안의 CSV를 RouteViewer로 엽니다.
 
 | 청평 → 춘천 예제의 RouteViewer 위치 | 관찰 대상 |
 |---|---|
@@ -106,7 +126,7 @@ Windows x64에서 KoreaRailStudio-v015.exe 또는 Rail.html을 열고 경춘선 
 
 ## 0.9 한국형 철도 시설물과 주변 경관
 
-Windows 10/11 x64에서 KoreaRailStudio-v015.exe를 실행하고 경로를 선택하세요. 브라우저에서 직접 열려면 Rail.html을 사용하세요. 각 노선 ZIP은 서로 다른 폴더에 압축을 풀고 Railway/Route 아래 CSV를 RouteViewer로 엽니다. 운전용 열차는 별도입니다.
+Windows 10/11 x64에서 KoreaRailStudio-v016.exe를 실행하고 경로를 선택하세요. 브라우저에서 직접 열려면 Rail.html을 사용하세요. 각 노선 ZIP은 서로 다른 폴더에 압축을 풀고 Railway/Route 아래 CSV를 RouteViewer로 엽니다. 운전용 열차는 별도입니다.
 
 - 지도 기반 배선에서 갈라지는 선로의 연결점을 따라 포인트, 크로싱, 가드레일을 추정합니다. 선택한 진행 경로는 고정됩니다. 분기기를 조작할 수는 없습니다.
 - 전차선과 선로변 설비를 켜면 지상부 지주에 장력조정장치와 추를 배치합니다. 다선 구간에 브래킷과 애자를 추가했습니다. 정밀 모델을 확인할 때는 경량 모드를 끄세요.
@@ -135,7 +155,7 @@ roadside.gz는 ODbL 1.0 적용 대상인 파생 지도 자료입니다. network.
 1. 전국 자유 경로나 서울↔수원 운행 유형을 선택하고 ‘신호 및 운전’에서 3·4·5현시 또는 신호 없음을 선택하세요. 예제는 일반열차와 KTX가 5현시, 완행이 3현시, 급행이 4현시입니다. 실제 노선별 신호 방식과 다를 수 있습니다.
 2. 출발 시각과 정차 시간을 지정하면 구간 속도와 가감속을 반영한 예시 시각표가 생성됩니다. 선행열차는 기본 없음이며 2·3·5분 전 출발을 선택할 수 있습니다. 급행 예제에는 3분을 적용했습니다. ZIP에 포함된 timetable.csv와 signals.csv에서 시각과 설치 위치를 확인하세요.
 3. 노선 ZIP마다 별도 폴더에 압축을 풀고 Railway/Route 아래 CSV를 엽니다. 일반열차 예제에서 RouteViewer 위치 311 m는 서울역 출발신호기, 1330 m는 폐색신호기, 8620 m는 영등포 500 m 예고표, 8683 m는 장내신호기 앞입니다.
-4. Signal-Test-v015.zip은 등화 비교 전용입니다. 왼쪽부터 정지(적색), 경계(황색 두 등), 주의(황색), 감속(녹색과 황색), 진행(녹색)입니다. 각 신호에 별도 폐색을 지정했습니다. 실제 운전용 배선이 아닙니다.
+4. Signal-Test-v016.zip은 등화 비교 전용입니다. 왼쪽부터 정지(적색), 경계(황색 두 등), 주의(황색), 감속(녹색과 황색), 진행(녹색)입니다. 각 신호에 별도 폐색을 지정했습니다. 실제 운전용 배선이 아닙니다.
 
 신호기는 OpenBVE의 Section과 SigF로 폐색 상태를 표시합니다. 지도에 신호 정보가 부족해 위치, 번호, 폐색 길이와 지주 형식을 자동 추정합니다. 속도표는 지도 제한속도 또는 설정값, 거리표는 생성 경로 기준입니다. 구배표는 지표 고도 추정이 켜져 있고 구배가 있는 경우에 표시됩니다. 시설물이 겹칠 수 있습니다.
 
@@ -186,7 +206,7 @@ ATS 지상자는 OpenBVE 호환 S/SN 방식입니다. 한국형 ATS·ATC의 실�
 
 ## 시작하기
 
-1. Windows 10/11 x64에서 KoreaRailStudio-v015.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
+1. Windows 10/11 x64에서 KoreaRailStudio-v016.exe를 실행합니다. 디지털 서명이 없는 시험판입니다. 기본 브라우저에 생성기가 열립니다. 프로그램은 사용자 로컬 캐시의 KoreaRailStudio 폴더에 자체 HTML 한 개를 저장합니다. 서버나 설치, API 키는 필요 없습니다. 브라우저 연결이 안 될 경우 함께 제공된 Rail.html을 Edge 또는 Chrome에서 직접 열 수 있습니다.
 2. 첫 화면에서 서울 · 경부선 → 수원 · 경부선을 확인합니다. 다른 구간은 우선 경유 노선을 고르고 두 입력란에 역 이름을 입력해 목록에서 선택한 뒤 ‘경로 찾기’를 누릅니다. 예를 들어 서울지하철 2호선에서 강남 → 잠실을 선택할 수 있습니다. 우선 노선은 탐색 비용을 낮춥니다. 다른 선로도 경유할 수 있으므로 결과를 확인하세요.
 3. 역 자료가 없으면 ‘노선 양 끝 추정’을 누릅니다. 해당 명칭의 연결된 긴 구간에 가상 A, B역을 둡니다. 지선, 순환선 전체나 공식 기종점을 보장하지 않습니다. 100 m 미만 구간은 지원하지 않습니다.
 4. 정차역과 옵션을 조정하고 ‘OpenBVE 노선 ZIP 저장’을 누릅니다. 정차를 해제해도 배치 공간이 있는 역에는 승강장이 남습니다. 긴 구간은 다운로드 시작까지 시간이 걸립니다.
@@ -206,7 +226,7 @@ ATS 지상자는 OpenBVE 호환 S/SN 방식입니다. 한국형 ATS·ATC의 실�
 파생 철도·건물·도로·수계·방음벽 데이터는 ODbL 1.0 조건으로 제공합니다. https://opendatacommons.org/licenses/odbl/1-0/
 network.gz는 gzip JSON 배열이며 좌표와 DEM 고도, 선로 명칭, 선로 구간, 역, 건물, DEM 타일 순입니다. 고도 자료 출처는 TERRAIN.txt, fflate 0.8.2 라이선스는 LICENSE-fflate에 포함합니다. 배포 시 출처와 해당 라이선스를 함께 유지하세요.
 
-소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v015.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
+소스 폴더에서 Python 3으로 python build.py 실행 후 Windows x64 Go 1.24.4 이상에서 go build -trimpath -ldflags="-s -w -H windowsgui" -o KoreaRailStudio-v016.exe . 실행. Linux 교차 빌드는 GOOS=windows GOARCH=amd64 환경 변수 사용. node check.cjs는 경로 탐색, python test.py는 Playwright와 /usr/bin/chromium을 이용한 ZIP 검사입니다.
 
 내장 DB를 갱신하려면 osmium, scipy, numpy, pillow를 설치한 뒤 python extract.py south-korea.osm.pbf, python scenery.py south-korea.osm.pbf, python terrain.py 순으로 실행하고 terrain.gz를 network.gz로 바꿉니다. 이후 다시 빌드합니다. 지형 다운로드에는 네트워크가 필요합니다.
 

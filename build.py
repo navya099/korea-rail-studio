@@ -1,9 +1,9 @@
 from pathlib import Path
 import base64
-html=Path('ui.html').read_text().replace('@@CREDITS',Path('TERRAIN.txt').read_text()+Path('LICENSE-fflate').read_text())
+html=Path('ui.html').read_text().replace('@@CREDITS',Path('TERRAIN.txt').read_text()+Path('PHOTOS.txt').read_text()+Path('LICENSE-fflate').read_text())
 import json
 html=html.replace('@@MATERIALS',json.dumps({p.stem:base64.b64encode(p.read_bytes()).decode() for p in sorted(Path('assets').glob('*.jpg'))}))
-for key,path in [('GEOMETRY','geometry.js'),('CIVIL','civil.js'),('FACILITIES','facilities.js'),('DRIVING','driving.js'),('PATTERN','service.js'),('SURFACES','surfaces.js'),('URBAN','urban.js'),('ARCHITECTURE','architecture.js'),('STATION','station.js'),('TURNOUT','turnout.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:
+for key,path in [('GEOMETRY','geometry.js'),('CIVIL','civil.js'),('FACILITIES','facilities.js'),('DRIVING','driving.js'),('PATTERN','service.js'),('DETAILS','details.js'),('SURFACES','surfaces.js'),('URBAN','urban.js'),('ARCHITECTURE','architecture.js'),('STATION','station.js'),('TURNOUT','turnout.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:
  html=html.replace('@@'+key,Path(path).read_text())
 for k in ['fine','structures','roadside','height','corridor','alignment','platforms','halls','ground','city','services']:
  html=html.replace('@@'+k.upper(),base64.b64encode(Path(k+'.gz').read_bytes()).decode())

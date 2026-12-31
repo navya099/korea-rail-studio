@@ -15,7 +15,7 @@ areas, stops = json.load(gzip.open("ground.gz"))
 ground = {(str(row[0]),row[1]):row for row in areas+stops}
 
 def sample(key):
-    with ZipFile('../'+key+'-v015.zip') as z:
+    with ZipFile('../'+key+'-v016.zip') as z:
         def rows(name):
             return csv.DictReader(z.read(name+'.csv').decode('utf-8-sig').splitlines())
         buildings=[]
@@ -40,7 +40,7 @@ body{background:#0a1b28;color:#e5eef3;font:16px/1.55 "Malgun Gothic",sans-serif;
 small{letter-spacing:2px;color:#62e3c4}h1{margin:5px 0 18px;font-size:28px}button{background:#183546;color:white;border:0;padding:10px 16px;border-radius:9px;cursor:pointer;font:inherit}
 .active{background:#68e1c1;color:#0e2535;font-weight:bold}canvas{width:100%;height:min(62vh,620px);display:block;background:#10293a;border-radius:12px;margin:15px 0;cursor:crosshair}
 p{color:#a7bfca;font-size:14px}a{color:#72ebce}input{accent-color:#6cdebc;vertical-align:middle;max-width:30%}#info{min-height:28px}
-</style><body><small>KOREA RAIL STUDIO　/　0.15</small><h1>역전광장과 주변 도로</h1>
+</style><body><small>KOREA RAIL STUDIO　/　0.16</small><h1>역전광장과 주변 도로</h1>
 <nav><button>서울역</button> <button>용산역</button> <button>청량리역</button>　확대 <input type=range id=zoom min=50 max=250 value=100></nav>
 <p><a id=outline target="_blank" rel="noopener">광장 지도 원본 ↗</a>　<a id=photo target="_blank" rel="noopener">자료 사진 1 ↗</a>　<a id=photo2 target="_blank" rel="noopener">자료 사진 2 ↗</a></p>
 <canvas id=map></canvas><div id=info></div>
@@ -105,4 +105,4 @@ map.onclick=e=>{
 buttons.forEach((b,i)=>b.onclick=()=>{selected=i;buttons.forEach(t=>t.classList.toggle('active',t===b));info.textContent='지도에서 건물을 선택하세요.';draw()});
 zoom.oninput=draw;window.onresize=draw;buttons[0].click();
 </script></body></html>'''
-Path('../City-Atlas-v015.html').write_text(doc.replace('DATA',json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')))
+Path('../City-Atlas-v016.html').write_text(doc.replace('DATA',json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')))

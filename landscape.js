@@ -248,13 +248,20 @@ function landscape(
         point(c, d, left, 0.35, q),
       ];
     }
-    const road = "asphalt" + clamp(Math.round(w / 3.3), 1, 4);
+    const lanes = clamp(Math.round(w / 3.3), 1, 4);
+    const road = detailed
+      ? w < 7
+        ? "asphalt_02"
+        : "clean_asphalt"
+      : "asphalt" + lanes;
     let m = surface(
       strip(-t, t),
       water ? "river" : road,
-      water ? t / 14 : 1,
-      length / (water ? 18 : 12),
+      water ? t / 14 : detailed ? w / 5 : 1,
+      length / (water ? 18 : detailed ? 6 : 12),
     );
+    if (detailed && !water)
+      m += lanePaint((f, p, q) => point(a, b, f, p, q), length, w, lanes);
     if (bridge && !water) {
       // Keep highway supports outside the track clearance envelope.
       for (let m0 = length > 22 ? length / 2 : 0; m0 < length; m0 += 32) {
@@ -345,7 +352,7 @@ function landscape(
     for (let k = 0; k < 8; k += 2)
       patch += surface(
         [[px, y, pz], point(k), point(k + 1), point(k + 2)],
-        "lot",
+        "clean_asphalt",
       );
     rows.set(i, (rows.get(i) || "") + patch);
     junctions.push(

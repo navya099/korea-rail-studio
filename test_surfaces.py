@@ -10,7 +10,7 @@ kinds = {(row[0], row[1]) for row in areas + stops}
 
 
 def check(sample, plazas):
-    with ZipFile("../" + sample + "-v015.zip") as z:
+    with ZipFile("../" + sample + "-v016.zip") as z:
         def rows(name):
             return list(csv.DictReader(z.read(name + ".csv").decode("utf-8-sig").splitlines()))
 
@@ -26,7 +26,7 @@ def check(sample, plazas):
         assert all(2 <= int(p["arms"]) <= arms[p["lon"], p["lat"]] for p in joints)
         assert any(int(p["arms"]) >= 3 for p in joints)
         assert all(any(f.endswith("/" + k + ".png") for f in z.namelist())
-                   for k in ("lot", "granite", "court", "busStop", "taxiStop"))
+                   for k in ("busStop", "taxiStop", "bus10", "bus01"))
         print(sample, Counter(p["kind"] for p in data), len(streets), len(joints),
               sum(int(p["arms"]) >= 3 for p in joints),
               [sum(int(p[k]) for p in data) for k in ("trees", "parking_bays", "shelters")])

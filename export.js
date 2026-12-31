@@ -63,7 +63,13 @@ function generate(r, selected, opt) {
     events = new Map();
   const code = "KR" + Date.now().toString(36).toUpperCase(),
     folder = "Railway/Object/" + code + "/";
-  const write = (f, s) => (files[f] = fflate.strToU8("\ufeff" + s));
+  const used = new Set();
+  const write = (f, s) => {
+    if (f.startsWith(folder))
+      for (const match of s.matchAll(/LoadTexture,([a-zA-Z0-9_]+)\.jpg/g))
+        used.add(match[1]);
+    files[f] = fflate.strToU8("\ufeff" + s);
+  };
   const object = (key, build) => {
     if (!ids.has(key)) {
       ids.set(key, ids.size);
@@ -77,10 +83,6 @@ function generate(r, selected, opt) {
   }
   const place = (s, id, x = 0, y = 0, rot = 0) =>
     add(s, ".FreeObj 0;" + [id, x, y, rot].join(";"));
-  for (const [name, encoded] of Object.entries(materials))
-    files[folder + name + ".jpg"] = Uint8Array.from(atob(encoded), (v) =>
-      v.charCodeAt(0),
-    );
   write(folder + "rail.csv", railModel(false, opt.lite));
   write(folder + "concrete.csv", railModel(true, opt.lite));
   function noise(seed) {
@@ -88,7 +90,7 @@ function generate(r, selected, opt) {
   }
   files[folder + "field.png"] = texture((g) => {
     const rnd = noise(775);
-    g.fillStyle = "#85875c";
+    g.fillStyle = "#808761";
     g.fillRect(0, 0, 512, 256);
     for (let i = 0; i < 24000; i++) {
       g.fillStyle = ["#475b3045", "#dcc28a40", "#4d602c4f", "#a697655c"][i % 4];
@@ -268,7 +270,9 @@ function generate(r, selected, opt) {
       ][variant];
       for (let i = 0; i < 3800; i++) {
         const a = rnd() * Math.PI * 2,
-          r = Math.sqrt(rnd()),
+          r =
+            Math.sqrt(rnd()) *
+            (0.89 + 0.08 * Math.sin(a * 7) + 0.055 * Math.cos(a * 13)),
           x = 256 + 200 * r * Math.cos(a),
           y = 102 + 84 * r * Math.sin(a);
         g.fillStyle =
@@ -284,8 +288,20 @@ function generate(r, selected, opt) {
     let m = "";
     {
       const h = variant ? 8 : 6;
-      for (const k of [-1, 1]) {
-        const d = h * 0.36;
+      if (!opt.lite) {
+        m += box(x - 0.115, -0.52, z - 0.115, 0.23, h * 0.49, 0.23, "82,70,54");
+        m += face(
+          [
+            [x - 1.85, -0.26, z - 1.22],
+            [x + 2.16, -0.26, z - 1.22],
+            [x + 2.16, -0.26, z + 1.38],
+            [x - 1.85, -0.26, z + 1.38],
+          ],
+          "33,41,31,66",
+        );
+      }
+      for (const k of opt.lite ? [-1, 1] : [-1, 0, 1]) {
+        const d = h * (k === 0 ? 0.49 : 0.36);
         m +=
           face(
             [
@@ -340,6 +356,7 @@ function generate(r, selected, opt) {
   let lastRail = -1;
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
   add(0, ".Ground 0");
+  if (opt.sky && !opt.lite) add(0, ".Fog 270;1350;194;211;222");
   if (r.path[0].w[1] !== 2) add(0, ".Height 0.5");
   const driveProfile = [];
   let lastLimit = 0;
@@ -1016,7 +1033,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.15 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.16 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky
@@ -1059,5 +1076,12 @@ function generate(r, selected, opt) {
       "\n" +
       document.getElementById("credit").textContent,
   );
+  if (opt.sky) used.add("sky");
+  for (const name of used) {
+    files[folder + name + ".jpg"] = [
+      Uint8Array.from(atob(materials[name]), (v) => v.charCodeAt(0)),
+      { level: 0 },
+    ];
+  }
   return fflate.zipSync(files, { level: 3 });
 }
