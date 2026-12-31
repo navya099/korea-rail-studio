@@ -354,7 +354,7 @@ function gantry(l, h, mid) {
     );
   return m;
 }
-function railhanger(phase) {
+function railhanger(phase, lite) {
   const t = phase === 0 ? 0.2 : -0.2;
   let m =
     box(t - 0.04, 6.4, -0.045, 0.08, 0.84, 0.09, grey) +
@@ -362,6 +362,15 @@ function railhanger(phase) {
     beam(-0.96, 5.69, t, 5.2, 0, 0.045, 0.04, dark);
   for (let i = 0; i < 5; i++)
     m += box(t - 0.12, 6.6 + i * 0.09, -0.12, 0.24, 0.035, 0.24, "95,131,125");
+  if (!lite) {
+    m +=
+      beam(-0.98, 6.9, t + 0.36, 6.42, 0, 0.067, 0.065, grey) +
+      beam(-0.98, 5.76, t + 0.36, 6.42, 0, 0.057, 0.06, grey) +
+      beam(-0.97, 5.72, t - 0.24, 5.72, 0, 0.048, 0.05, grey) +
+      box(t - 0.07, 5.18, -0.07, 0.14, 0.085, 0.14, "102,81,58");
+    for (let j = 0; j < 5; j++)
+      m += box(-0.8 + j * 0.067, 5.62, -0.095, 0.028, 0.19, 0.19, "79,118,107");
+  }
   return m;
 }
 function emitLayout(layout, opt, add, object, place, write, r) {
@@ -535,41 +544,87 @@ function switchwork(p, l, z) {
     slope = l.slope * dir,
     hand = Math.sign(slope);
   if (Math.abs(slope) < 0.012 || Math.abs(slope) > 0.35) return "";
-  const reach = Math.min(18, 1.508 / Math.abs(slope)),
-    x = p.x;
+  // Trace the measured diverging track through intermediate survey vertices.
+  const x = p.x,
+    toe = x + hand * 0.754;
+  let segment = l,
+    reach;
+  while (segment) {
+    const near = dir > 0 ? segment.a : segment.b,
+      far = dir > 0 ? segment.b : segment.a;
+    if ((near.s - p.s) * dir > 52) break;
+    if ((far.x - x) * hand >= 1.508 && segment.slope) {
+      reach =
+        (near.s + (x + hand * 1.508 - near.x) / segment.slope - p.s) * dir;
+      break;
+    }
+    segment = dir > 0 ? segment.next : segment.prev;
+  }
   let mesh = "";
   function blade(a, b, u, v, w, h) {
-    const q = (t, y) => [cm(t), -0.001, cm(z + dir * y)];
-    mesh += face(
-      [q(a - w, u), q(a + w, u), q(b + h, v), q(b - h, v)],
-      "185,181,170",
-    );
+    const q = (t, y, d) => [t, d, z + dir * y];
+    const A = q(a - w, u, 0.006),
+      B = q(a + w, u, 0.006),
+      C = q(b + h, v, 0.006),
+      D = q(b - h, v, 0.006);
+    mesh +=
+      quads([[A, B, C, D]], "193,188,173") +
+      quads(
+        [
+          [A, D, q(b - h, v, -0.117), q(a - w, u, -0.117)],
+          [B, C, q(b + h, v, -0.117), q(a + w, u, -0.117)],
+        ],
+        "99,79,63",
+      );
   }
-  blade(
-    x + hand * 0.7,
-    x + hand * 0.7 - slope * 0.55,
-    0,
-    Math.min(5.5, reach * 0.6),
-    0.01,
-    0.052,
-  );
-  if (reach < 18) {
-    const toe = x + hand * 0.754;
-    blade(toe, toe + slope * 1.6, reach, reach + 1.6, 0.012, 0.058);
-    blade(toe, toe, reach, reach + 1.6, 0.012, 0.058);
-    blade(
-      x - hand * 0.635,
-      x - hand * 0.635,
-      reach - 1.5,
-      reach + 1.5,
-      0.036,
-      0.036,
+  const len = Math.min(6, 0.46 / Math.abs(slope));
+  for (const side of [-1, 1]) {
+    const start = x + side * 0.692;
+    blade(start, start + slope * len * 0.54, 0, len, 0.006, 0.035);
+  }
+  for (let i = 0; i < 5; i++)
+    mesh += box(
+      x - 1.09,
+      -0.169,
+      z + dir * (i * 0.61),
+      2.18,
+      0.042,
+      0.215,
+      "75,70,62",
     );
-    for (const offset of [-1.1, -0.55, 0, 0.55, 1.1])
+  mesh += box(x + 1.13, 0.11, z - 0.19, 0.31, 0.037, 0.15, dark);
+  for (const d of [-0.24, 0.22])
+    mesh += box(x + 1.14, 0.08, z + d, 0.31, 0.035, 0.035, dark);
+  if (reach > 3 && reach < 52) {
+    const angle = dir * segment.slope;
+    for (const k of [0, angle]) {
+      blade(toe, toe + k * 1.85, reach, reach + 1.85, 0.007, 0.037);
+      const edge = toe + (k ? 1 : -1) * hand * 0.102;
+      blade(edge - k * 1.9, edge, reach - 1.9, reach, 0.035, 0.035);
+      const guard = k ? toe + hand * 1.38 : x - hand * 0.63;
+      blade(
+        guard - k * 1.8,
+        guard + k * 1.8,
+        reach - 1.8,
+        reach + 1.8,
+        0.034,
+        0.034,
+      );
+      for (const d of [-1, 1])
+        blade(
+          guard + d * k * 1.8,
+          guard + d * k * 2.22 + (k ? -1 : 1) * hand * 0.1,
+          reach + d * 1.8,
+          reach + d * 2.22,
+          0.034,
+          0.034,
+        );
+    }
+    for (let i = -3; i <= 3; i++)
       mesh += box(
         x - 1.43 + Math.min(0, 1.55 * hand),
         -0.195,
-        z + dir * (reach + offset),
+        z + dir * (reach + i * 0.58),
         4.41,
         0.045,
         0.19,

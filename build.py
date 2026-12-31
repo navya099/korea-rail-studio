@@ -3,8 +3,8 @@ import base64
 html=Path('ui.html').read_text().replace('@@CREDITS',Path('TERRAIN.txt').read_text()+Path('LICENSE-fflate').read_text())
 import json
 html=html.replace('@@MATERIALS',json.dumps({p.stem:base64.b64encode(p.read_bytes()).decode() for p in sorted(Path('assets').glob('*.jpg'))}))
-for key,path in [('DRIVING','driving.js'),('PATTERN','service.js'),('STATION','station.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:
+for key,path in [('FACILITIES','facilities.js'),('DRIVING','driving.js'),('PATTERN','service.js'),('STATION','station.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:
  html=html.replace('@@'+key,Path(path).read_text())
-for k in ['height','corridor','alignment','platforms','services']:
+for k in ['roadside','height','corridor','alignment','platforms','services']:
  html=html.replace('@@'+k.upper(),base64.b64encode(Path(k+'.gz').read_bytes()).decode())
 Path('Rail.html').write_text(html.replace('@@DATA',base64.b64encode(Path('network.gz').read_bytes()).decode()))

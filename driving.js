@@ -373,7 +373,28 @@ function driving(
       signals.push({ ...q, role, station });
     };
     for (const [i, t] of stops.entries()) {
-      if (i) addSignal(t.at - 360, "장내", t.name, 95);
+      if (i) {
+        // Bound the entire mast search by the first platform, including
+        // opposite-direction platforms which extend beyond the stop marker.
+        let first = t.at;
+        for (const b of r.layout?.blocks || [])
+          for (const pad of b.pads)
+            if (pad.j === t.j) first = Math.min(first, pad.s);
+        const previous = stops[i - 1].at;
+        const target = Math.min(t.at - 360, Math.floor(first) - 200);
+        const start = Math.max(previous + 120, target);
+        if (start <= first - 50)
+          addSignal(
+            start,
+            "장내",
+            t.name,
+            Math.min(
+              95,
+              Math.floor(first - start - 50),
+              start - previous - 120,
+            ),
+          );
+      }
       addSignal(t.at + 75, "출발", t.name, 135);
     }
     const bounds = [

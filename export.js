@@ -186,6 +186,7 @@ function generate(r, selected, opt) {
         }),
     );
 
+  const env = roadside(r, opt, files, folder, object, place, write, noise);
   const urban = new Set();
   for (const b of r.buildings)
     if (Math.abs(b.x) < 105) {
@@ -213,13 +214,49 @@ function generate(r, selected, opt) {
       mesh += strip(-6.4, -2, -0.455, "ballast", 9);
       mesh += box(x - side * 2 - 0.12, -0.46, 0, 0.24, 0.14, 25, grey);
       mesh += box(x - side * 1.7 - 0.1, -0.46, 0, 0.2, 0.14, 25, grey);
-      mesh += strip(-1.6, 0, -0.445, "ballast", 14);
+      mesh += strip(-1.6, 0, -0.395, "tiledPath", 6);
+      mesh += strip(-2.55, -2.09, -0.298, "tiledPath", 3);
+      mesh += box(
+        x - side * 2.32 - 0.23,
+        -0.46,
+        0,
+        0.46,
+        0.15,
+        25,
+        "138,134,121",
+      );
+      if (!opt.lite)
+        for (const t of [0.4, 1.5]) {
+          const a = x + side * t;
+          mesh += face(
+            [
+              [a, -0.51, 0],
+              [a, -0.51, 25],
+              [a, 0.28, 25],
+              [a, 0.28, 0],
+            ],
+            white,
+            "weeds",
+            9,
+            1,
+          );
+        }
       if (city) {
-        mesh += box(x - 0.13, -0.56, 0, 0.26, 0.62, 25, "148,144,134");
-        for (let z = 0; z < 25; z += 5)
-          mesh += box(x - 0.06, 0, z, 0.12, 1.45, 0.12, dark);
-        for (let y of [0.42, 0.92, 1.4])
-          mesh += box(x - 0.04, y, 0, 0.08, 0.07, 25, dark);
+        mesh += box(x - 0.13, -0.56, 0, 0.26, 0.46, 25, "148,144,134");
+        for (let z = 0; z < 25; z += 2.5)
+          mesh += box(x - 0.045, -0.1, z, 0.09, 1.72, 0.09, "62,87,80");
+        mesh += face(
+          [
+            [x, -0.1, 0],
+            [x, -0.1, 25],
+            [x, 1.59, 25],
+            [x, 1.59, 0],
+          ],
+          white,
+          "meshFence",
+          10,
+          1,
+        );
         mesh += box(
           side < 0 ? x - 3.2 : x + 0.14,
           -0.55,
@@ -261,11 +298,7 @@ function generate(r, selected, opt) {
       }
     });
     let m = "";
-    for (const [x, z, h] of [
-      [0, 4, 6],
-      [1, 11, 8],
-      [-0.5, 18, 5],
-    ]) {
+    for (const [x, z, h] of [[0, 0, variant ? 8 : 6]]) {
       for (const k of [-1, 1]) {
         const d = h * 0.36;
         m +=
@@ -283,11 +316,9 @@ function generate(r, selected, opt) {
     }
     return m;
   }
-  const cabinet = () =>
-    box(-0.65, -0.5, 0, 1.3, 0.28, 0.8, grey) +
-    box(-0.56, -0.22, 0.08, 1.12, 1.35, 0.64, "201,206,198") +
-    box(-0.62, 1.13, 0, 1.24, 0.09, 0.8, dark) +
-    box(-0.02, -0.2, 0.065, 0.04, 1.3, 0.025, dark);
+  let lastWeight = -800,
+    lastCab = -120,
+    cabIndex = 0;
   const offset = 250;
   if (opt.sky) {
     add(0, ".Back 0");
@@ -442,6 +473,18 @@ function generate(r, selected, opt) {
           add(s, ".FreeObj " + p.rail + ";" + spanID + ";0;0;0");
         if (type !== 1 && phase % 2 === 0) {
           for (const [L, R] of groups) {
+            if (
+              opt.detail &&
+              !opt.lite &&
+              !type &&
+              !stopZone &&
+              s - lastWeight >= 950 &&
+              s >= 250
+            ) {
+              place(s, object("tension", tensioner), L);
+              env.record(s, "tension", L);
+              lastWeight = s;
+            }
             const gaps = [
               L,
               ...[0, ...block.parts.map((p) => p.x)].filter(
@@ -474,13 +517,27 @@ function generate(r, selected, opt) {
               ),
             );
           }
-          const hanger = object("hanger" + phase, () => railhanger(phase));
+          const hanger = object("hanger" + phase, () =>
+            railhanger(phase, opt.lite),
+          );
           place(s, hanger);
           for (const p of live)
             if (Math.abs(p.x) > 1.7)
               add(s, ".FreeObj " + p.rail + ";" + hanger + ";0;0;0");
         }
       } else if (type !== 1 && phase % 2 === 0) {
+        if (
+          opt.detail &&
+          !opt.lite &&
+          !type &&
+          !stopZone &&
+          s - lastWeight >= 950 &&
+          s >= 250
+        ) {
+          place(s, object("tension", tensioner), -3.35);
+          env.record(s, "tension", -3.35);
+          lastWeight = s;
+        }
         const style = stopZone ? "portal" : type === 2 ? "bridgePole" : "mast";
         place(
           s,
@@ -500,15 +557,55 @@ function generate(r, selected, opt) {
           verge(city, vl, vr),
         ),
       );
-      if (!stopZone && i % 8 === 0)
-        place(s, object("cabinet", cabinet), vl - 5);
-      if (!stopZone && (!city || i % 3 === 0)) {
-        const variant = Math.abs(i) % 2;
+      if (
+        !stopZone &&
+        i >= 0 &&
+        i < r.path.length &&
+        s - lastCab >= (block?.joins.length ? 75 : 225)
+      ) {
+        const t = cabIndex++ % 2,
+          x = vl - 4.8;
         place(
-          s,
-          object("grove" + variant, () => grove(variant)),
-          i % 3 === 0 ? vl - 12 : vr + 11,
+          s + 8,
+          object("cabinet" + t, () => equipment(t)),
+          x,
         );
+        env.record(s + 8, t ? "telecom" : "power", x);
+        lastCab = s;
+      }
+      for (const { s: at, x, k } of env.byPosition.get(s / 25) || []) {
+        if (x > vl - 10 && x < vr + 10) continue;
+        const variant = Math.abs(Math.round(x + at)) % 2;
+        if (k === 2)
+          place(
+            at,
+            object("grove" + variant, () => grove(variant)),
+            x,
+          );
+        else
+          place(
+            at,
+            object("meadow", () =>
+              [-3, 0, 3]
+                .map((z) =>
+                  face(
+                    [
+                      [-5, -0.51, z],
+                      [5, -0.51, z],
+                      [5, 0.44, z],
+                      [-5, 0.44, z],
+                    ],
+                    white,
+                    "weeds",
+                    4,
+                    1,
+                  ),
+                )
+                .join(""),
+            ),
+            x,
+          );
+        env.record(at, k === 2 ? "tree" : "grass", x, "OSM");
       }
     }
   }
@@ -553,77 +650,163 @@ function generate(r, selected, opt) {
       });
     }
     for (const { s, x, v } of r.buildings) {
+      const tagged = env.use(v),
+        use =
+          tagged ||
+          (v[4] >= 34 || v[2] + v[3] > 55 ? 1 : v[2] + v[3] < 24 ? 3 : 5);
       let w = clamp(Math.round(v[2] / 5) * 5, 5, Math.min(40, Math.abs(x) - 8)),
         d = clamp(Math.round(v[3] / 5) * 5, 5, 35),
         h = clamp(
-          Math.round((v[4] || (v[2] + v[3] > 55 ? 30 : 8)) / 4) * 4,
+          Math.round((v[4] || [0, 40, 8, 8, 8, 20][use]) / 4) * 4,
           4,
           120,
         ),
-        style = (Math.abs(x) + s) % 5;
+        style = [0, 2, 1, 0, 4, 3][use],
+        variant = Math.abs(x + s) % 4;
       const nearby = layout?.blocks[Math.round((s + offset) / 25)];
       if (nearby && x + w / 2 > nearby.left - 4 && x - w / 2 < nearby.right + 4)
         continue;
+      env.record(
+        s + offset,
+        ["", "apartment", "shop", "house", "industrial", "office"][use],
+        x,
+        tagged ? "OSM-use" : "estimated-use",
+      );
       place(
         s + offset,
-        object("b" + [w, d, h, style].join("_"), () => {
-          let mesh =
-            box(-w / 2, -1, -d / 2, w, 1, d, "128,125,117") +
-            box(
-              -w / 2 - 0.1,
-              h,
-              -d / 2 - 0.1,
-              w + 0.2,
-              0.28,
-              d + 0.2,
-              "151,161,157",
-            );
-          if (w >= 10 && d >= 10)
-            mesh += box(
-              -w * 0.24,
-              h + 0.28,
-              -d * 0.2,
-              3,
-              2.2,
-              4,
-              "204,202,188",
-            );
-
-          for (let side of [-1, 1]) {
-            let a = side * (w / 2),
-              b = side * (d / 2);
-            mesh +=
-              face(
-                [
-                  [a, 0, -d / 2],
-                  [a, 0, d / 2],
-                  [a, h, d / 2],
-                  [a, h, -d / 2],
-                ],
-                white,
-                "wall" + style,
-                Math.round(d / 3.2) / 4,
-                h / 8,
-              ) +
-              face(
-                [
-                  [-w / 2, 0, b],
-                  [w / 2, 0, b],
-                  [w / 2, h, b],
-                  [-w / 2, h, b],
-                ],
-                white,
-                "wall" + style,
-                Math.round(w / 3.2) / 4,
-                h / 8,
+        object(
+          "b" + [w, d, h, style, use === 2 ? variant : 0].join("_"),
+          () => {
+            let mesh =
+              box(-w / 2, -1, -d / 2, w, 1, d, "128,125,117") +
+              box(
+                -w / 2 - 0.1,
+                h,
+                -d / 2 - 0.1,
+                w + 0.2,
+                0.28,
+                d + 0.2,
+                "151,161,157",
               );
-          }
-          return mesh;
-        }),
+            if (w >= 10 && d >= 10)
+              mesh += box(
+                -w * 0.24,
+                h + 0.28,
+                -d * 0.2,
+                3,
+                2.2,
+                4,
+                "204,202,188",
+              );
+
+            for (let side of [-1, 1]) {
+              let a = side * (w / 2),
+                b = side * (d / 2);
+              mesh +=
+                face(
+                  [
+                    [a, 0, -d / 2],
+                    [a, 0, d / 2],
+                    [a, h, d / 2],
+                    [a, h, -d / 2],
+                  ],
+                  white,
+                  "wall" + style,
+                  Math.round(d / 3.2) / 4,
+                  h / 8,
+                ) +
+                face(
+                  [
+                    [-w / 2, 0, b],
+                    [w / 2, 0, b],
+                    [w / 2, h, b],
+                    [-w / 2, h, b],
+                  ],
+                  white,
+                  "wall" + style,
+                  Math.round(w / 3.2) / 4,
+                  h / 8,
+                );
+            }
+            if (!opt.lite) {
+              if (use === 1) {
+                for (const a of [-w / 2, w / 2 - 0.95]) {
+                  mesh += box(
+                    a,
+                    0,
+                    -d / 2 - 0.22,
+                    0.95,
+                    h,
+                    0.21,
+                    "201,198,183",
+                  );
+                  mesh += box(
+                    a,
+                    h * 0.62,
+                    -d / 2 - 0.23,
+                    0.95,
+                    h * 0.35,
+                    0.22,
+                    "94,127,145",
+                  );
+                }
+                mesh += box(
+                  -w / 2,
+                  h - 0.5,
+                  -d / 2 - 0.25,
+                  w,
+                  0.4,
+                  d + 0.5,
+                  "79,102,114",
+                );
+              } else if (use === 2) {
+                const f = -d / 2 - 0.05;
+                mesh += face(
+                  [
+                    [-w / 2, 2.1, f],
+                    [w / 2, 2.1, f],
+                    [w / 2, 3.6, f],
+                    [-w / 2, 3.6, f],
+                  ],
+                  white,
+                  "shop" + variant,
+                  Math.max(1, Math.round(w / 7)),
+                  1,
+                );
+                mesh += box(-w / 2, 2, -d / 2 - 0.75, w, 0.1, 0.78, dark);
+              } else if (use === 3) {
+                for (const q of [-1, 1]) {
+                  const a = q * (w / 2 + 0.35);
+                  mesh += face(
+                    [
+                      [a, h + 0.3, -d / 2 - 0.35],
+                      [a, h + 0.3, d / 2 + 0.35],
+                      [0, h + 2, d / 2 + 0.35],
+                      [0, h + 2, -d / 2 - 0.35],
+                    ],
+                    "101,76,64",
+                  );
+                  const z = q * (d / 2);
+                  mesh += face(
+                    [
+                      [-w / 2, h + 0.27, z],
+                      [w / 2, h + 0.27, z],
+                      [0.01, h + 2, z],
+                      [-0.01, h + 2, z],
+                    ],
+                    "163,132,106",
+                  );
+                }
+              }
+            }
+            return mesh;
+          },
+        ),
         x,
       );
     }
   }
+  env.finish();
   const { definitions, times } = driving(
     r,
     opt,
@@ -696,7 +879,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.8 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.9 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky
