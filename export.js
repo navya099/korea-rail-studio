@@ -294,6 +294,8 @@ function generate(r, selected, opt) {
   }
   const layout = opt.layout;
   if (layout)
+    stationObjects(r, layout, opt, files, folder, object, place, write);
+  if (layout)
     emitLayout(layout, { ...opt, code }, add, object, place, write, r);
   const details = landscape(r, opt, place, object, offset);
   write("landscape.csv", details.join("\r\n"));
@@ -309,9 +311,9 @@ function generate(r, selected, opt) {
   for (let i = -10; i < r.path.length + 12; i++) {
     const o = r.path[clamp(i, 0, r.path.length - 1)],
       s = offset + 25 * i;
-    const stopZone = r.list.some(
-      (t) => s >= offset + t.s - 170 && s < offset + t.s + 30,
-    );
+    const stopZone =
+      !!layout?.blocks[s / 25]?.pads.length ||
+      r.list.some((t) => s >= offset + t.s - 170 && s < offset + t.s + 30);
     let type = o.w[1];
     const prev = r.path[i - 1];
     let delta = prev && i < r.path.length ? o.angle - prev.angle : 0;
@@ -360,7 +362,7 @@ function generate(r, selected, opt) {
           Math.max(block.right + 3.4, stopZone && platform.side > 0 ? 7.65 : 0),
         )
       : 0;
-    if (stopZone && platform.side)
+    if (!layout && stopZone && platform.side)
       place(s, platformId(platform.side, platform.narrow));
     const groups = !block
       ? []
@@ -445,6 +447,7 @@ function generate(r, selected, opt) {
                 b = gaps[j],
                 mid = cm((a + b) / 2);
               if (
+                !block.pads.length &&
                 b - a >= 7 &&
                 mid - previous > 17 &&
                 R - mid > 10 &&
@@ -613,7 +616,7 @@ function generate(r, selected, opt) {
     }
   }
   r.list.forEach(({ s, name }, j) => {
-    const at = offset + s,
+    const at = layout?.stations[j].at ?? offset + s,
       sign = "station" + j;
     files[folder + sign + ".png"] = texture((g) => {
       g.fillStyle = "#163b72";
@@ -624,7 +627,7 @@ function generate(r, selected, opt) {
       g.fillText(name, 256, 155, 480);
     });
     const stop = layout?.stations[j] || { side: -1 };
-    if (stop.side)
+    if (!layout && stop.side)
       place(
         at - 15,
         object(
@@ -652,7 +655,7 @@ function generate(r, selected, opt) {
           ";S;" +
           (j === r.list.length - 1 ? "T" : "") +
           ";0;" +
-          (stop.side || -1) +
+          (stop.side || "N") +
           ";0;0;;20;100",
       );
       add(at, ".Stop 1;5;5;0");
@@ -663,7 +666,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.5 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.6 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...(opt.sky
       ? [

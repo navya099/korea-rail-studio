@@ -415,13 +415,15 @@ function emitLayout(layout, opt, add, object, place, write, r) {
   write(
     "platforms.csv",
     [
-      "name,route_m,side,model",
+      "name,route_m,side,model,count,stop_m",
       ...layout.stations.map((t, j) =>
         [
           r.list[j].name,
           250 + r.list[j].s,
           t.side,
-          t.side ? (t.narrow ? "narrow" : "regular") : "omitted",
+          t.model,
+          t.count,
+          t.at,
         ].join(","),
       ),
     ].join("\r\n"),
@@ -456,6 +458,15 @@ function layoutPreview(r) {
   }
   line(0, 0, layout.blocks.length * 25, 0, "#56e2c3", 5);
   for (const b of layout.blocks.slice(Math.max(0, k - 14), k + 15)) {
+    for (const p of b.pads) {
+      ctx.fillStyle = p.source === "estimate" ? "#bb9264" : "#f1d47c";
+      ctx.beginPath();
+      ctx.moveTo(X(p.s), Y(p.a));
+      ctx.lineTo(X(p.s), Y(p.b));
+      ctx.lineTo(X(p.end), Y(p.d));
+      ctx.lineTo(X(p.end), Y(p.c));
+      ctx.fill();
+    }
     for (const p of b.parts)
       line(p.s, p.x, p.end, p.y, p.row[3] ? "#b6a5ee" : "#c2d5dd", 2.5);
     for (const p of b.joins) {
@@ -478,6 +489,7 @@ function deckRanges(block, platformSide) {
   const sections = [
     [0, 0],
     ...block.parts.map((p) => [Math.min(p.x, p.y), Math.max(p.x, p.y)]),
+    ...block.pads.map((p) => [Math.min(p.a, p.c), Math.max(p.b, p.d)]),
   ];
   if (platformSide)
     sections.push([
