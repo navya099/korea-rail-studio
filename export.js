@@ -292,7 +292,7 @@ function generate(r, selected, opt) {
   if (opt.sky) {
     add(0, ".Back 0");
   }
-  operationReport(r,selected,write);
+  operationReport(r, selected, write);
   const layout = opt.layout;
   if (layout)
     stationObjects(r, layout, opt, files, folder, object, place, write);
@@ -304,6 +304,7 @@ function generate(r, selected, opt) {
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
   add(0, ".Ground 0");
   if (r.path[0].w[1] !== 2) add(0, ".Height 0.5");
+  const driveProfile = [];
   let lastLimit = 0,
     clipped = 0;
   const report = [
@@ -330,6 +331,13 @@ function generate(r, selected, opt) {
     add(s, ".Curve " + radius + ";0");
     add(s, ".Pitch " + pitch);
     const speed = /^[0-9]+$/.test(o.w[2]) && +o.w[2] > 0 ? +o.w[2] : opt.speed;
+    driveProfile.push({
+      speed,
+      type,
+      radius,
+      pitch,
+      tag: /^[0-9]+$/.test(o.w[2]) && +o.w[2] > 0,
+    });
     if (speed !== lastLimit) {
       add(s, ".Limit " + speed + ";0");
       lastLimit = speed;
@@ -616,6 +624,18 @@ function generate(r, selected, opt) {
       );
     }
   }
+  const { definitions, times } = driving(
+    r,
+    opt,
+    selected,
+    driveProfile,
+    add,
+    object,
+    place,
+    files,
+    folder,
+    write,
+  );
   r.list.forEach(({ s, name }, j) => {
     const at = layout?.stations[j].at ?? offset + s,
       sign = "station" + j;
@@ -649,15 +669,24 @@ function generate(r, selected, opt) {
         stop.side > 0 ? (stop.narrow ? 6.8 : 8) : stop.narrow ? 1 : 0,
       );
     if (selected.has(j)) {
+      const [arrival, departure, dwell] = times.get(j) || [
+        "S",
+        j === r.list.length - 1 ? "T" : "",
+        20,
+      ];
       add(
         at - 175,
         ".Sta " +
           name.replace(/[,;()=]/g, " ") +
-          ";S;" +
-          (j === r.list.length - 1 ? "T" : "") +
+          ";" +
+          arrival +
+          ";" +
+          departure +
           ";0;" +
           (stop.side || "N") +
-          ";0;0;;20;100",
+          (opt.drive?.aspect && j === r.list.length - 1 ? ";1;0;;" : ";0;0;;") +
+          dwell +
+          ";100",
       );
       add(at, ".Stop 1;5;5;0");
     }
@@ -667,8 +696,9 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.7 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.8 / © OpenStreetMap contributors",
     ".Gauge 1435",
+    ...definitions,
     ...(opt.sky
       ? [
           "With Texture",
@@ -700,7 +730,7 @@ function generate(r, selected, opt) {
   write(
     "README.txt",
     title +
-      "\nRailway/Route 안의 CSV를 열고 차량을 직접 선택하세요. 출발역 정차점은 operation.csv의 stop_m을 확인하세요.\n지도 기반 근사 노선. 실제 운전용이 아닙니다. 반경 100m로 보정한 구간 수 " +
+      "\nRailway/Route 안의 CSV를 열고 차량을 직접 선택하세요. 출발역 정차점은 operation.csv의 stop_m을 확인하세요. 시각표는 timetable.csv에, 신호 및 표지 추정 위치는 signals.csv에 기록됩니다.\n지도 기반 근사 노선. 실제 운전용이 아닙니다. 반경 100m로 보정한 구간 수 " +
       clipped +
       "\n" +
       document.querySelector("footer").innerText +
