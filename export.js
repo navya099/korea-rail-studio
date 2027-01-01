@@ -344,6 +344,7 @@ function generate(r, selected, opt) {
   operationReport(r, selected, write);
   const layout = opt.layout;
   const geometry = routeGeometry(r, opt);
+  if (r.audit) write("routing.json", JSON.stringify(r.audit, null, 2));
   if (layout)
     stationObjects(
       r,
@@ -1080,7 +1081,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.17 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.18 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

@@ -118,7 +118,18 @@ function buildLayout(r, width, service = true) {
       if (
         (ref[1] === 1) !== (type === 1) ||
         (ref[1] === 1 && ref[0] !== way && Math.abs(a.x) > 16) ||
-        (layer && ref[2] && ref[2] !== layer)
+        // Layer changes at a viaduct turnout can precede the shared node.
+        // Only admit the directly connected, shallow approach to the axis.
+        (layer &&
+          ref[2] &&
+          ref[2] !== layer &&
+          !(
+            type === 2 &&
+            ref[1] === 2 &&
+            dz <= 400 &&
+            Math.abs(span) <= 0.12 * dz &&
+            [u, v].some((id) => axis.has(id) && degree[id] >= 3)
+          ))
       )
         continue;
       if (type !== ref[1] && Math.abs((a.x + b.x) / 2) > 12) continue;

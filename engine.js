@@ -1,17 +1,20 @@
 const [points, lines, ways, stations, houses] = dataset;
+if (directions.length !== ways.length)
+  throw Error("선로와 방향 자료의 버전이 다릅니다.");
 const graph = points.map(() => []),
   groups = new Map();
 const dx = (a, b) =>
     (b[0] - a[0]) * 111320 * Math.cos(((a[1] + b[1]) * Math.PI) / 360),
   dy = (a, b) => (b[1] - a[1]) * 111132;
 const dist = (a, b) => Math.hypot(dx(a, b), dy(a, b));
-for (const w of ways) {
+for (const [index, w] of ways.entries()) {
+  const dir = directions[index];
   let prev;
   for (const id of w[3]) {
     if (prev != null) {
       const d = dist(points[prev], points[id]);
-      graph[id].push([prev, d, w]);
-      graph[prev].push([id, d, w]);
+      graph[id].push([prev, d, w, dir === 5 ? 5 : -dir]);
+      graph[prev].push([id, d, w, dir]);
     }
     prev = id;
   }
@@ -23,60 +26,115 @@ for (const [name, id] of stations) {
     groups.get(key).ids.add(id);
   }
 }
-function search(start, end, prefer) {
+// The station node at the start of Jungang is tagged Gyeongwon.
+if (groups.has("청량리 · 경원선") && !groups.has("청량리 · 중앙선"))
+  groups.set("청량리 · 중앙선", {
+    ...groups.get("청량리 · 경원선"),
+    l: lines.indexOf("중앙선"),
+  });
+// Dijkstra over directed edges and the number of ordered lines already entered.
+// Arrivals from opposite directions at a switch must not share a best cost.
+function search(start, end, prefer, visit) {
+  const ordered = Array.isArray(prefer) ? prefer : [];
   const q = [],
-    cost = new Float64Array(points.length).fill(Infinity),
-    back = [];
-  function push(id, c) {
+    cost = new Map(),
+    base = points.length;
+  function push(node) {
+    const key =
+      (node.stage * base + node.id) * (base + 1) + (node.prev?.id ?? base);
+    if ((cost.get(key) ?? Infinity) <= node.c) return;
+    cost.set(key, node.c);
+    node.key = key;
     let i = q.length;
-    while (i && q[(i - 1) >> 1][0] > c) {
+    while (i && q[(i - 1) >> 1].c > node.c) {
       q[i] = q[(i - 1) >> 1];
       i = (i - 1) >> 1;
     }
-    q[i] = [c, id];
-    cost[id] = c;
+    q[i] = node;
   }
-  for (const id of start.ids) push(id, 0);
+  for (const id of start.ids) push({ id, stage: 0, c: 0 });
   while (q.length) {
-    const [c, id] = q[0],
-      last = q.pop();
+    let cur = q[0];
+    const last = q.pop();
     if (q.length) {
       let i = 0;
       while (2 * i + 1 < q.length) {
-        let j = i * 2 + 1;
-        if (j + 1 < q.length && q[j + 1][0] < q[j][0]) j++;
-        if (q[j][0] >= last[0]) break;
+        let j = 2 * i + 1;
+        if (j + 1 < q.length && q[j + 1].c < q[j].c) j++;
+        if (q[j].c >= last.c) break;
         q[i] = q[j];
         i = j;
       }
       q[i] = last;
     }
-    if (cost[id] < c) continue;
-    if (end.ids.has(id)) {
-      let seq = [],
-        v = id;
-      while (back[v]) {
-        const [u, w, d] = back[v];
-        seq.push([points[u], points[v], w, d]);
-        v = u;
+    const { id, stage, c, prev } = cur;
+    if (cost.get(cur.key) < c) continue;
+    if (visit) {
+      cur.distance = prev ? prev.distance + cur.d : 0;
+      visit(id, cur.distance);
+    }
+    if (end.ids.has(id) && stage === ordered.length) {
+      const seq = [];
+      while (cur.prev) {
+        seq.push([points[cur.prev.id], points[cur.id], cur.w, cur.d, cur.dir]);
+        cur = cur.prev;
       }
       return seq.reverse();
     }
-    for (const [v, d, w] of graph[id]) {
+    for (const [v, d, w, dir] of graph[id]) {
+      if (v === prev?.id || dir === -2) continue;
       if (start.virtual && end.virtual && start.l === end.l && w[0] !== start.l)
         continue;
-      const n =
-        c +
-        d *
-          (prefer < 0 || w[0] === prefer
-            ? 1
-            : lines[w[0]].startsWith("미분류")
-              ? 1.3
-              : 4);
-      if (n < cost[v]) {
-        back[v] = [id, w, d];
-        push(v, n);
-      }
+      const theta = Math.atan2(
+        dx(points[id], points[v]),
+        dy(points[id], points[v]),
+      );
+      const turn =
+        prev && d
+          ? Math.abs(
+              Math.atan2(
+                Math.sin(theta - cur.theta),
+                Math.cos(theta - cur.theta),
+              ),
+            )
+          : 0;
+      if (turn > Math.PI / 3) continue;
+      const l = w[0],
+        enter = ordered[stage] === l;
+      // This pair must change at the Moryang junction, not via the high-speed bypass.
+      if (
+        enter &&
+        stage &&
+        [lines[ordered[stage - 1]], lines[l]].sort().join("/") ===
+          "동해선/중앙선" &&
+        (cur.w?.[0] !== ordered[stage - 1] || dist(points[id], moryang) > 1000)
+      )
+        continue;
+      if (
+        ordered.length &&
+        !enter &&
+        ordered.includes(l) &&
+        l !== ordered[stage - 1]
+      )
+        continue;
+      const match = ordered.length
+        ? enter || ordered[stage - 1] === l
+        : prefer < 0 || prefer === l;
+      const factor = match ? 1 : lines[l].startsWith("미분류") ? 1.3 : 4;
+      const penalty =
+        (dir === -1 ? d * 12 : 0) +
+        (dir === 5 && cur.w !== w ? 450 : 0) +
+        (graph[id].length > 2 ? 2400 : 80) * turn * turn;
+      push({
+        id: v,
+        stage: stage + Number(enter),
+        c: c + d * factor + penalty,
+        prev: cur,
+        theta: d ? theta : (cur.theta ?? 0),
+        w,
+        d,
+        dir,
+      });
     }
   }
   return [];
@@ -126,6 +184,20 @@ function route(start, end, prefer, fixed) {
         }
     return res;
   }
+  // A station on a parallel platform can be tagged with the intersecting
+  // line (e.g. Yeongju). Permit it only near the reference kilometrage.
+  const reference = new Map();
+  if (
+    Array.isArray(prefer) &&
+    [start.name, end.name].sort().join("/") === "부전/청량리" &&
+    prefer
+      .map((i) => lines[i])
+      .sort()
+      .join("/") === "동해선/중앙선"
+  ) {
+    for (const [name, km] of corridorChecks)
+      reference.set(name, 1000 * (start.name === "청량리" ? km : 433.1 - km));
+  }
   const stops = new Map();
   for (const [name, id] of stations) {
     let p = points[id],
@@ -137,7 +209,14 @@ function route(start, end, prefer, fixed) {
       [start.name, end.name].includes(name)
     )
       continue;
-    if (!graph[id].some((e) => e[2][0] === o.w[0]) && dist(o.p, p) > 22)
+    if (name.includes("레일바이크")) continue;
+    const atReference =
+      reference.has(name) && Math.abs(reference.get(name) - o.s) < 600;
+    if (
+      !atReference &&
+      !graph[id].some((e) => e[2][0] === o.w[0]) &&
+      dist(o.p, p) > 22
+    )
       continue;
     if (!stops.has(name) || dist(o.p, p) < stops.get(name).d)
       stops.set(name, { name, s: o.s, d: dist(o.p, p) });
@@ -162,7 +241,13 @@ function route(start, end, prefer, fixed) {
         });
     }
   }
-  return { seq, path, list, buildings, nearest, len: Math.round(len) };
+  const r = { seq, path, list, buildings, nearest, len: Math.round(len) };
+  if (!fixed)
+    r.audit = routeAudit(
+      r,
+      Array.isArray(prefer) ? prefer : prefer < 0 ? [] : [prefer],
+    );
+  return r;
 }
 // Approximate the diameter of each named connected component with two tree traversals.
 function endpoints(line) {
@@ -187,7 +272,92 @@ function endpoints(line) {
     if (l !== line || seen.has(nodes[0])) continue;
     const [a] = farthest(nodes[0]),
       [b, d] = farthest(a);
-    if (d > best[2]) best = [a, b, d];
+    // Undirected diameter endpoints can be two stubs facing the same switch.
+    // Check both approaches with exactly the restrictions used by route().
+    if (d <= best[2]) continue;
+    for (const root of new Set([a, b, nodes[0]])) {
+      const reached = new Set();
+      search(
+        { ids: [root], l: line, virtual: true },
+        { ids: new Set(), l: line, virtual: true },
+        line,
+        (v, length) => {
+          if (reached.has(v)) return;
+          reached.add(v);
+          if (length > best[2]) best = [root, v, length];
+        },
+      );
+    }
   }
   return best;
+}
+// Public station kilometrage, independent of the OSM polyline. See README.
+const corridorChecks = [
+  ["청량리", 0],
+  ["제천", 132.1],
+  ["영주", 188.3],
+  ["안동", 219.4],
+  ["영천", 296.7],
+  ["모량신호장", 323],
+  ["경주", 327.4],
+  ["태화강", 369.3],
+  ["부전", 433.1],
+];
+const moryang = [129.1261529, 35.8273331];
+function routeAudit(r, ordered) {
+  const names = ordered.map((i) => lines[i]);
+  let length = 0,
+    conflict = 0,
+    unknown = 0,
+    crossover = 0,
+    junction = null;
+  const changes = [];
+  for (const [p, q, w, d, dir] of r.seq) {
+    const line = lines[w[0]];
+    if (dir === -1) conflict += d;
+    if (!dir || dir === 5) unknown += d;
+    if (dir === 5 && changes.at(-1)?.dir !== 5) crossover++;
+    const last = changes.at(-1);
+    if (last?.line !== line || last.dir !== dir) {
+      changes.push({ m: Math.round(length), line, dir });
+      if (
+        last &&
+        [last.line, line].sort().join("/") === "동해선/중앙선" &&
+        dist(p, moryang) < 1000
+      )
+        junction = Math.round(length);
+    }
+    length += d;
+  }
+  const checks = [];
+  const reverse = r.list[0].name === "부전";
+  if (
+    junction !== null &&
+    [r.list[0].name, r.list.at(-1).name].sort().join("/") === "부전/청량리"
+  ) {
+    for (const [name, km] of reverse
+      ? [...corridorChecks].reverse()
+      : corridorChecks) {
+      const reference = Math.round((reverse ? 433.1 - km : km) * 1000);
+      const measured =
+        name === "모량신호장"
+          ? junction
+          : r.list.find((t) => t.name === name)?.s;
+      checks.push({
+        name,
+        reference_m: reference,
+        route_m: measured ?? null,
+        delta_m: measured == null ? null : measured - reference,
+      });
+    }
+  }
+  return {
+    ordered: names,
+    junction_m: junction,
+    opposing_m: Math.round(conflict),
+    unspecified_m: Math.round(unknown),
+    crossovers: crossover,
+    checks,
+    changes,
+  };
 }

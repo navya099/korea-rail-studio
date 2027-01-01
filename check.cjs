@@ -1,3 +1,4 @@
+const directions = require("./directions.json");
 const fs = require("fs"),
   dataset = JSON.parse(
     require("zlib").gunzipSync(fs.readFileSync("network.gz")),

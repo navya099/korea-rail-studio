@@ -1,10 +1,10 @@
-"""Check v0.17 materials, embedded photo files and mesh indices."""
+"""Check v0.18 materials, embedded photo files and mesh indices."""
 from pathlib import Path
 import re
 from zipfile import ZipFile
 
 for sample in ("Seoul-Yeongdeungpo", "Cheongnyangni-Hoegi"):
-    with ZipFile(Path("..") / (sample + "-v017.zip")) as z:
+    with ZipFile(Path("..") / (sample + "-v018.zip")) as z:
         files = set(z.namelist())
         route = z.read(next(p for p in files if "/Route/" in p)).decode("utf-8-sig")
         assert route.count(".Fog 270;1350;194;211;222") == 1

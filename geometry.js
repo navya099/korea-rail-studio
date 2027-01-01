@@ -121,6 +121,29 @@ function verticalProfile(dem, types, stations, enabled) {
   return { pitch: pitch.map((x) => Math.round(x * 10) / 10), datum: fit[0] };
 }
 
+// Fit a straight chord only where all intermediate observations agree.
+// Overlapping 200 m windows tolerate decimetre digitising noise without
+// treating an isolated collinear pair on a long curve as a tangent.
+function straightHeadings(east, north, headings) {
+  const result = new Array(east.length),
+    span = 8;
+  for (let i = 0; i + span < east.length; i++) {
+    const x = east[i + span] - east[i],
+      y = north[i + span] - north[i];
+    const length = Math.hypot(x, y);
+    if (length < span * stepM - 0.04) continue;
+    let residual = 0;
+    for (let j = i + 1; j < i + span; j++)
+      residual = Math.max(
+        residual,
+        Math.abs((east[j] - east[i]) * y - (north[j] - north[i]) * x) / length,
+      );
+    if (residual > 0.2) continue;
+    const angle = headings[i] + wrapAngle(Math.atan2(x, y) - headings[i]);
+    for (let j = i + 2; j <= i + span - 2; j++) result[j] = angle;
+  }
+  return result;
+}
 function routeGeometry(r, opt) {
   mapLayers();
   const path = r.path,
@@ -165,6 +188,10 @@ function routeGeometry(r, opt) {
   for (let i = 1; i < n - 1; i++) tangent.push((smooth[i - 1] + smooth[i]) / 2);
   tangent.push(smooth.at(-1) + (smooth.at(-1) - smooth.at(-2)) / 2);
   tangent.push(tangent.at(-1));
+  const straight = straightHeadings(east, north, headings);
+  straight.forEach((angle, i) => {
+    tangent[i] = angle;
+  });
   const turns = tangent.map((t, i) =>
     i ? t - tangent[i - 1] : tangent[1] - t,
   );
@@ -217,10 +244,20 @@ function routeGeometry(r, opt) {
       circular[i] &&
       Math.abs(cross) < 0.65 &&
       Math.abs(tangent[i] - yaw) < 0.005;
-    const turn = fixed
-      ? run / circular[i]
-      : clamp(target, -run / 100, run / 100);
-    if (!fixed && turn !== target) clipped++;
+    const onLine =
+      straight[i + 1] != null &&
+      Math.abs(cross) < 0.45 &&
+      Math.abs(straight[i + 1] - yaw) < 0.006;
+    // Acquire the fitted heading, then hold zero curvature through the tangent.
+    const turn = onLine
+      ? straight[i] != null &&
+        Math.abs(cross + 150 * (yaw - straight[i + 1])) < 0.45
+        ? 0
+        : straight[i + 1] - yaw - cross / 180
+      : fixed
+        ? run / circular[i]
+        : clamp(target, -run / 100, run / 100);
+    if (!onLine && !fixed && turn !== target) clipped++;
     const radius =
       Math.abs(turn) < 0.00045 ? 0 : Math.round((run / turn) * 100) / 100;
     const legacy = i ? wrapAngle(o.angle - path[i - 1].angle) : 0;
@@ -363,6 +400,14 @@ function showGeometry(r) {
   });
   const { rows, after } = result,
     n = rows.length;
+  $("curveStats").textContent =
+    "직선 " +
+    ((rows.filter((p) => !p.radius).length * 100) / n).toFixed(1) +
+    "% · 최소 반경 제한 " +
+    result.clipped +
+    "회 · 측방 편차 최대 " +
+    Math.max(...rows.map((p) => Math.abs(p.cross))).toFixed(2) +
+    " m";
   const canvas = $("profilePlot"),
     g = canvas.getContext("2d"),
     slider = $("profileAt");

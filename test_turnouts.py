@@ -65,7 +65,7 @@ def generate():
             assert page.evaluate('current.list.at(-1).name') == end
             with page.expect_download() as dl:
                 page.click('#save')
-            dl.value.save_as(Path('..')/(name+'-v017.zip'))
+            dl.value.save_as(Path('..')/(name+'-v018.zip'))
         browser.close()
 
 
@@ -74,7 +74,7 @@ if __name__ == '__main__':
     if '--generate' in sys.argv:
         generate()
     for name in ['Seoul-Yeongdeungpo','Cheongnyangni-Hoegi']:
-        ts=check(Path('..')/(name+'-v017.zip'))
+        ts=check(Path('..')/(name+'-v018.zip'))
         assert {int(t['estimated_number']) for t in ts}=={8,10,12,15}
         for station in ([250,2975] if name.startswith('Seoul') else [250]):
             assert any(abs(float(t['route_m'])-station)<500 and

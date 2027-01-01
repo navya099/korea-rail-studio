@@ -13,7 +13,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium", args=["--no-sandbox"])
     for route in ("Seoul-Yeongdeungpo", "Cheongnyangni-Hoegi"):
         page = browser.new_page()
-        with ZipFile("../" + route + "-v017.zip") as archive:
+        with ZipFile("../" + route + "-v018.zip") as archive:
             def rows(name):
                 return list(csv.DictReader(archive.read(name+".csv").decode("utf-8-sig").splitlines()))
 

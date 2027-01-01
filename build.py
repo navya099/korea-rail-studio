@@ -1,6 +1,7 @@
 from pathlib import Path
 import base64
-html=Path('ui.html').read_text().replace('@@CREDITS',Path('TERRAIN.txt').read_text()+Path('PHOTOS.txt').read_text()+Path('LICENSE-fflate').read_text())
+html_dirs=Path('directions.json').read_text()
+html=Path('ui.html').read_text().replace('@@DIRS',html_dirs).replace('@@CREDITS',Path('TERRAIN.txt').read_text()+Path('PHOTOS.txt').read_text()+Path('LICENSE-fflate').read_text())
 import json
 html=html.replace('@@MATERIALS',json.dumps({p.stem:base64.b64encode(p.read_bytes()).decode() for p in sorted(Path('assets').glob('*.jpg'))}))
 for key,path in [('GEOMETRY','geometry.js'),('CIVIL','civil.js'),('FACILITIES','facilities.js'),('DRIVING','driving.js'),('PATTERN','service.js'),('WAYSIDEJS','wayside.js'),('DETAILS','details.js'),('SURFACES','surfaces.js'),('URBAN','urban.js'),('ARCHITECTURE','architecture.js'),('STATION','station.js'),('TURNOUT','turnout.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:

@@ -60,4 +60,4 @@ def check(file):
 
 if __name__=='__main__':
     for name in ['Cheongpyeong-Chuncheon','Gangnam-Jamsil','Seoul-Suwon']+['Seoul-Suwon-'+k for k in ['regular','express','local','ktx']]:
-        check(Path('..')/(name+'-v017.zip'))
+        check(Path('..')/(name+'-v018.zip'))
