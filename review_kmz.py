@@ -1,4 +1,4 @@
-"""Compare sampled linework in KoreaRailroad_Ver2021.04 against the Busan example.
+"""Compare sampled linework in KoreaRailroad 2021.04 or 2024.04 against the Busan example.
 Usage: python review_kmz.py input.kmz route.zip output.csv
 Requires NumPy and SciPy. No original KML geometry is written to the report.
 """
@@ -19,24 +19,39 @@ LINES = {
 }
 
 
-def sample(node, groups, folders=()):
-    if node.tag == "Folder":
-        folders += (node.findtext("name", ""),)
-    if node.tag == "LineString" and folders[:2] == ("Path", "ROK"):
+def classify(folders, name):
+    if folders[:2] == ("Path", "ROK"):
         for category, names in LINES.items():
             prefix = ("국철", category) if category == "기존선" else (category,)
-            if folders[2:2+len(prefix)] != prefix or len(folders) <= 2+len(prefix):
-                continue
-            if folders[2+len(prefix)] not in names:
-                continue
-            coords = [p.split(",")[:2] for p in node.findtext("coordinates", "").split()]
-            pts = np.array(coords, dtype=float) * SCALE
-            for a,b in zip(pts,pts[1:]):
-                n = int(np.linalg.norm(a-b)/5)+1
-                if n <= 20000:
-                    groups[category].append(np.linspace(a,b,n,endpoint=False))
+            n = 2 + len(prefix)
+            if folders[2:n] == prefix and len(folders) > n and folders[n] in names:
+                return category
+    # In 2024 planned lines may be named at Placemark level only.
+    if (len(folders) >= 7 and folders[:3] == ("Path", "ASIA", "ROK")
+            and folders[3] in ("영업", "미래") and folders[4] == "국철"
+            and folders[5] in ("간선", "준고속선") and folders[6] == "한국철도공사"):
+        line = folders[7] if len(folders) > 7 else name
+        if line in ("중앙선", "동해선"):
+            return "기존선" if folders[3] == "영업" else "미래철도"
+
+
+def sample(node, groups, folders=(), name=""):
+    if node.tag == "Folder":
+        folders += (node.findtext("name", "").strip(),)
+    if node.tag == "Placemark":
+        name = node.findtext("name", "").strip()
+    if node.tag == "LineString":
+        category = classify(folders, name)
+        if not category:
+            return
+        coords = [p.split(",")[:2] for p in node.findtext("coordinates", "").split()]
+        pts = np.array(coords, dtype=float) * SCALE
+        for a,b in zip(pts,pts[1:]):
+            n = int(np.linalg.norm(a-b)/5)+1
+            if n <= 20000:
+                groups[category].append(np.linspace(a,b,n,endpoint=False))
     for child in node:
-        sample(child, groups, folders)
+        sample(child, groups, folders, name)
 
 
 def review(kmz, route, output):

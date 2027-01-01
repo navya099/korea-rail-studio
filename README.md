@@ -30,7 +30,7 @@ from_m,to_m,radius_m,pitch_per_mille,transition_m
 
 **청량리 → 모량 → 부전** 버튼으로 전 구간을 탐색한 뒤 편집기에서 **모량 연습 구간**을 선택하고 위 CSV 또는 Demo-v019.json을 불러오세요. 생성된 약 2.4 km 구간에서 RouteViewer 1450 m의 반경은 −2611 m, 구배는 +7‰입니다. 경로 찾기를 다시 누르면 전 구간으로 돌아갑니다.
 
-검사는 `node test_routing.cjs`, `python test_editor.py`, `python test_busan.py`로 실행합니다. 브라우저 테스트에는 Chromium과 Playwright가 필요합니다. test_editor.py에 선택 인자로 KoreaRailroad_Ver2021.04 KMZ를 전달하면 동해선 폴더를 겹쳐 봅니다. NumPy와 SciPy가 있으면 `python review_kmz.py 입력.kmz Cheongnyangni-Bujeon-v019.zip 결과.csv`로 대조표를 만듭니다. 이 스크립트는 해당 자료의 폴더 구조에 맞춰 작성했습니다. 기존선은 중앙선·동해선·동해남부선, 미래철도는 중앙선·동해남부선을 사용합니다. 각 참조선을 약 5 m 이하로 세분하고 경도 1도 90 km, 위도 1도 111.1 km의 근사 평면에서 주행 경로의 25 m 표본과 비교합니다. 근접률은 동일 선로·방향이나 측량 정확도를 의미하지 않습니다.
+검사는 `node test_routing.cjs`, `python test_editor.py`, `python test_busan.py`로 실행합니다. 브라우저 테스트에는 Chromium과 Playwright가 필요합니다. test_editor.py에 선택 인자로 KoreaRailroad_Ver2024.04 또는 2021.04 KMZ를 전달하면 동해선 폴더를 겹쳐 봅니다. NumPy와 SciPy가 있으면 `python review_kmz.py 입력.kmz Cheongnyangni-Bujeon-v019.zip 결과.csv`로 대조표를 만듭니다. 2024.04판은 Path / ASIA / ROK 아래의 영업과 미래를 구분합니다. 국철 간선·준고속선 중 한국철도공사 중앙선과 동해선만 집계하며, 노선 폴더 없이 지물 이름에만 노선명이 입력된 미래 구간도 포함합니다. 폐지 노선과 전용선은 제외합니다. 2021.04판은 기존선 중앙선·동해선·동해남부선과 미래철도 중앙선·동해남부선을 사용합니다. 화면에서 전체 폴더를 선택하면 폐지 구간도 표시되므로 분류별로 확인하세요. 각 참조선을 약 5 m 이하로 세분하고 경도 1도 90 km, 위도 1도 111.1 km의 근사 평면에서 주행 경로의 25 m 표본과 비교합니다. 근접률은 동일 선로·방향이나 측량 정확도를 의미하지 않습니다.
 
 ## 0.18 진행 방향과 복수 경유 노선
 

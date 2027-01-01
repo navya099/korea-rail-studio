@@ -33,7 +33,10 @@ with sync_playwright() as pw:
         p.set_input_files('#kmlFile',sys.argv[1])
         p.wait_for_function("document.querySelector('#kmFolder').options.length>1")
         print(p.inner_text('#kmStats'),p.inner_text('#kmNear'))
-        p.select_option('#kmFolder',value='Path / ROK / 국철 / 기존선 / 동해선')
+        folder='Path / ASIA / ROK / 영업 / 국철 / 간선 / 한국철도공사 / 동해선'
+        if folder not in p.locator('#kmFolder option').evaluate_all('options=>options.map(o=>o.value)'):
+            folder='Path / ROK / 국철 / 기존선 / 동해선'
+        p.select_option('#kmFolder',value=folder)
         print(p.inner_text('#kmNear'))
         p.locator('#editor').screenshot(path='../Editor-v019.png')
     p.click('#sample19')
