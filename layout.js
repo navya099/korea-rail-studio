@@ -1,7 +1,7 @@
 // Reproject the OSM network into signed metres along and across the driven path.
 let railDB;
 function railNetwork() {
-  if (railDB) return railDB;
+  if (railDB?.simulation21 === simulation21) return railDB;
   const [nodes, rows, order] = JSON.parse(
     fflate.strFromU8(
       fflate.gunzipSync(
@@ -9,6 +9,23 @@ function railNetwork() {
       ),
     ),
   );
+  if (simulation21) {
+    const index = new Map(nodes.map((p, i) => [p.slice(0, 2).join(), i]));
+    for (const w of ways.slice(order.length)) {
+      if (!w.construction) continue;
+      const ids = w[3].map((id) => {
+        const p = points[id].slice(0, 2),
+          key = p.join();
+        if (!index.has(key)) {
+          index.set(key, nodes.length);
+          nodes.push(p);
+        }
+        return index.get(key);
+      });
+      order.push(rows.length);
+      rows.push([w.construction, w[1], "", "", "contact_line", ids]);
+    }
+  }
   const source = new Map(),
     degree = new Uint16Array(nodes.length);
   order.forEach((id, i) => source.set(ways[i], rows[id]));
@@ -19,7 +36,7 @@ function railNetwork() {
       degree[ids[j]]++;
     }
   }
-  return (railDB = { nodes, rows, source, degree });
+  return (railDB = { simulation21, nodes, rows, source, degree });
 }
 const cm = (x) => Math.round(x * 100) / 100;
 function buildLayout(r, width, service = true) {
@@ -89,7 +106,8 @@ function buildLayout(r, width, service = true) {
         }
     }
   }
-  const links = [],
+  const crossings21 = [],
+    links = [],
     starts = new Map(),
     ends = new Map();
   for (const row of rows) {
@@ -140,7 +158,24 @@ function buildLayout(r, width, service = true) {
         const main = source.get(
           r.path[clamp(Math.round((at - 250) / 25), 0, n - 1)].w,
         );
-        if (main[1] !== type || Number(main[2]) !== Number(layer)) continue;
+        if (main[1] !== type || Number(main[2]) !== Number(layer)) {
+          const grade =
+            (Number(layer) || Number(type === 2)) -
+            (Number(main[2]) || Number(main[1] === 2));
+          if (
+            grade &&
+            Math.abs(span / dz) > 0.06 &&
+            at >= 250 &&
+            at < pos + 250
+          )
+            crossings21.push({
+              at,
+              way,
+              angle: Math.atan2(span, dz),
+              height: Math.sign(grade) * 8.2,
+            });
+          continue;
+        }
       }
       if (type !== ref[1] && Math.abs((a.x + b.x) / 2) > 12) continue;
       const l = { a, b, row, slope: span / dz };
@@ -299,7 +334,7 @@ function buildLayout(r, width, service = true) {
       right,
     };
   });
-  return { blocks, max, stations, turnouts, junctions: seen.size };
+  return { crossings21, blocks, max, stations, turnouts, junctions: seen.size };
 }
 function adjacent(x, y, z, end, slab) {
   const panel = (l, r, h, H) => [
@@ -489,6 +524,22 @@ function emitLayout(layout, opt, add, object, place, write, r) {
         object("junction" + k, () => mesh),
       );
   }
+  for (const [i, c] of layout.crossings21.entries()) {
+    const base = Math.floor(c.at / 25) * 25;
+    place(
+      base,
+      object("overpass21_" + i, () => gradeMesh21(c, base)),
+    );
+  }
+  write(
+    "crossings.csv",
+    [
+      "viewer_m,osm_way,estimated_height_m,angle_deg",
+      ...layout.crossings21.map((c) =>
+        [cm(c.at), c.way, c.height, cm((c.angle * 180) / Math.PI)].join(","),
+      ),
+    ].join("\r\n"),
+  );
   write("alignment.csv", report.join("\r\n"));
   write("junctions.csv", joints.join("\r\n"));
   write(
@@ -599,4 +650,90 @@ function deckRanges(block, platformSide) {
     else groups.push([l, h]);
   }
   return groups;
+}
+// Local tangent frame. The lower crossing uses the driven line's existing deck.
+function gradeMesh21(c, base) {
+  const sin = Math.sin(c.angle),
+    cos = Math.cos(c.angle);
+  const pt = (s, x, h) => [
+    s * sin + x * cos,
+    c.height + h,
+    c.at - base + s * cos - x * sin,
+  ];
+  const panels = [];
+  function bar(a, b, l, r, y, h, color) {
+    const A = pt(a, l, y),
+      B = pt(a, r, y),
+      C = pt(b, r, y),
+      D = pt(b, l, y);
+    const E = pt(a, l, h),
+      F = pt(a, r, h),
+      G = pt(b, r, h),
+      H = pt(b, l, h);
+    panels.push(
+      quads(
+        [
+          [A, B, C, D],
+          [E, F, G, H],
+          [A, B, F, E],
+          [B, C, G, F],
+          [C, D, H, G],
+          [D, A, E, H],
+        ],
+        color,
+      ),
+    );
+  }
+  const len = Math.min(140, 32 / Math.abs(sin));
+  bar(-len, len, -2.35, 2.35, -0.63, -0.23, "128,126,119");
+  for (let j = -Math.floor(len / 0.625); j <= len / 0.625; j++) {
+    bar(
+      j * 0.625 - 0.12,
+      j * 0.625 + 0.12,
+      -1.24,
+      1.24,
+      -0.23,
+      -0.14,
+      "175,170,162",
+    );
+  }
+  for (const side of [-1, 1]) {
+    bar(
+      -len,
+      len,
+      0.754 * side - 0.037,
+      0.754 * side + 0.037,
+      -0.14,
+      0,
+      "174,165,151",
+    );
+    if (c.height > 0) {
+      bar(
+        -len,
+        len,
+        side * 2.22 - 0.11,
+        side * 2.22 + 0.11,
+        -0.4,
+        0.45,
+        "172,177,177",
+      );
+      bar(
+        -len,
+        len,
+        side * 1.24 - 0.38,
+        side * 1.24 + 0.38,
+        -1.44,
+        -0.61,
+        "144,150,151",
+      );
+    }
+  }
+  if (c.height > 0)
+    for (let j = 14; j < len; j += 28)
+      for (const s of [-j, j]) {
+        if (Math.abs(s * sin) < 10) continue;
+        bar(s - 0.85, s + 0.85, -1, 1, -10, -1.7, "167,169,164");
+        bar(s - 1, s + 1, -2, 2, -1.89, -1.4, "157,159,155");
+      }
+  return panels.join("");
 }

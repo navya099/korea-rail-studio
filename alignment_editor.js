@@ -54,6 +54,7 @@ function editCSV(edits) {
 function editProject(r) {
   return {
     version: 1,
+    simulation21,
     sources: r.sourceRules ?? [],
     route: [
       r.list[0].name,
@@ -198,6 +199,7 @@ let overlay19 = [],
   editorState,
   history19 = [];
 function resetEditor(r) {
+  edges19 = null;
   selected19 = null;
   history19 = r.history ?? [];
   $("status19").textContent = "";
@@ -222,7 +224,8 @@ function renderEditor(r, i, rows) {
     edges19 = [];
     for (const [u, neighbors] of graph.entries())
       for (const [v, , w, dir] of neighbors)
-        if (u < v) edges19.push({ u, v, a: points[u], b: points[v], w, dir });
+        if (u < v && (!w.construction || simulation21))
+          edges19.push({ u, v, a: points[u], b: points[v], w, dir });
   }
   if (selected19 && i !== selected19.at) selected19 = null;
   const o = r.path[i],
@@ -605,6 +608,7 @@ $("source19").onchange = guard19(async () => {
     const data = JSON.parse(text);
     if (
       data.version !== 1 ||
+      !!data.simulation21 !== simulation21 ||
       !Number.isInteger(data.length) ||
       JSON.stringify(data.route) !== JSON.stringify(editProject(current).route)
     )

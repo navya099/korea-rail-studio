@@ -144,6 +144,136 @@ function straightHeadings(east, north, headings) {
   }
   return result;
 }
+// Fit x² + y² = Ax + By + C to a centred observation window.
+function circle21(E, N, i, h) {
+  if (i < h || i + h >= E.length) return null;
+  let x = 0,
+    y = 0,
+    xx = 0,
+    yy = 0,
+    xy = 0,
+    xr = 0,
+    yr = 0;
+  const n = 2 * h + 1;
+  for (let j = i - h; j <= i + h; j++) {
+    x += E[j] / n;
+    y += N[j] / n;
+  }
+  for (let j = i - h; j <= i + h; j++) {
+    const a = E[j] - x,
+      b = N[j] - y,
+      r = a * a + b * b;
+    xx += a * a;
+    yy += b * b;
+    xy += a * b;
+    xr += a * r;
+    yr += b * r;
+  }
+  const det = xx * yy - xy * xy;
+  if (det < 1e-9 * (xx + yy) ** 2) return null;
+  const u = (xr * yy - yr * xy) / (2 * det),
+    v = (yr * xx - xr * xy) / (2 * det);
+  const R = Math.sqrt(u * u + v * v + (xx + yy) / n);
+  let residual = 0;
+  for (let j = i - h; j <= i + h; j++)
+    residual = Math.max(
+      residual,
+      Math.abs(Math.hypot(E[j] - x - u, N[j] - y - v) - R),
+    );
+  const sign = Math.sign(u * (N[i + h] - N[i - h]) - v * (E[i + h] - E[i - h]));
+  return { radius: R * sign, residual };
+}
+function restore21(rows, E, N, tangent) {
+  const n = rows.length;
+  const runs = rows.map((p) => horizontalRun(p.pitch));
+  const original = rows.map((p, i) => (p.radius ? runs[i] / p.radius : 0));
+  const fits = rows.map((p, i) => circle21(E, N, i, 4));
+  if (n < 10) return;
+  const turns = original.slice();
+  for (let i = 1; i < n - 1; i++) {
+    if (Math.abs(original[i]) < 0.068) continue;
+    let end = i;
+    while (
+      end + 1 < n &&
+      Math.sign(original[end + 1]) === Math.sign(original[i]) &&
+      Math.abs(original[end + 1]) > 0.038
+    )
+      end++;
+    const lo = Math.max(i - 3, 0),
+      hi = Math.min(end + 4, n),
+      span = hi - lo;
+    const data = original.slice(lo, hi);
+    const target = data.map((t, j) => {
+      const f = fits[lo + j];
+      return f &&
+        f.residual < 0.55 &&
+        f.radius * t > 0 &&
+        Math.abs(f.radius) > 100
+        ? 0.4 * t + (0.6 * runs[lo + j]) / f.radius
+        : t;
+    });
+    const sol = fairSeries(
+      target,
+      target.map(() => 1),
+      6,
+    );
+    const mid = (span - 1) / 2;
+    let d = 0,
+      m = 0,
+      den = 0;
+    for (let j = 0; j < span; j++) {
+      const e = data[j] - sol[j];
+      d += e;
+      m += e * (j - mid);
+      den += (j - mid) ** 2;
+    }
+    let lateral = 0,
+      angle = 0,
+      max = 0;
+    for (let j = 0; j < span; j++) {
+      sol[j] += d / span + (m * (j - mid)) / den;
+      lateral += 25 * (angle + (sol[j] - data[j]) / 2);
+      angle += sol[j] - data[j];
+      max = Math.max(max, Math.abs(lateral));
+    }
+    let weight = Math.min(1, 1.75 / (max || 1));
+    for (let j = 0; j < span; j++)
+      if (Math.abs(sol[j]) > runs[lo + j] / 100) weight = 0;
+    for (let j = 0; j < span; j++)
+      turns[lo + j] = data[j] + weight * (sol[j] - data[j]);
+    i = hi - 1;
+  }
+  for (let i = 2; i < n - 2; i++) {
+    let k = turns[i];
+    if (
+      Math.abs(k) < 0.002 &&
+      (k * turns[i - 1] < 0 || k * turns[i + 1] < 0) &&
+      Math.max(Math.abs(turns[i - 1]), Math.abs(turns[i + 1])) < 0.008
+    ) {
+      turns[i - 1] += k / 2;
+      turns[i + 1] += k / 2;
+      turns[i] = 0;
+    }
+  }
+  let x = 0,
+    y = 0,
+    yaw = rows[0].yaw;
+  rows.forEach((p, i) => {
+    p.yaw = yaw;
+    p.error = Math.hypot(x - E[i], y - N[i]);
+    p.cross =
+      (x - E[i]) * Math.cos(tangent[i]) - (y - N[i]) * Math.sin(tangent[i]);
+    p.radius =
+      Math.abs(turns[i]) < 1e-7
+        ? 0
+        : Math.round((runs[i] * 100) / turns[i]) / 100;
+    const [a, b, c] = integrateBlock(yaw, p.radius, p.pitch);
+    x += a;
+    y += b;
+    yaw += c;
+  });
+}
+
 function routeGeometry(r, opt) {
   mapLayers();
   const path = r.path,
@@ -184,7 +314,7 @@ function routeGeometry(r, opt) {
   const smooth = fairSeries(
     headings,
     headings.map(() => 1),
-    2,
+    1.65,
   );
   const tangent = [smooth[0] - (smooth[1] - smooth[0]) / 2];
   for (let i = 1; i < n - 1; i++) tangent.push((smooth[i - 1] + smooth[i]) / 2);
@@ -310,6 +440,7 @@ function routeGeometry(r, opt) {
     oldYaw += da;
     return row;
   });
+  restore21(rows, east, north, tangent);
   if (r.edits?.length) applyAlignment(rows, r.edits, east, north, tangent);
   const limits = rows.map((v, i) =>
     !opt.cant ||
@@ -413,6 +544,7 @@ function showGeometry(r) {
     "회 · 측방 편차 최대 " +
     Math.max(...rows.map((p) => Math.abs(p.cross))).toFixed(2) +
     " m";
+  quality21(r, rows);
   const canvas = $("profilePlot"),
     g = canvas.getContext("2d"),
     slider = $("profileAt");
@@ -517,4 +649,56 @@ function showGeometry(r) {
     render();
   };
   render();
+}
+
+function quality21(r, rows) {
+  const list = $("issues21"),
+    paired = pairedAudit21(r);
+  list.replaceChildren();
+  $("mode21").textContent =
+    (simulation21 ? "복선 가정 · 공사 중 링크 사용 가능" : "OSM 운행망") +
+    " · " +
+    (paired?.available
+      ? "양방향 공용 " +
+        (paired.shared.reduce((s, v) => s + v.length, 0) / 1000).toFixed(3) +
+        " km"
+      : "역방향 대조 없음") +
+    " · 출발 기준 거리";
+  function issue(m, label) {
+    const b = document.createElement("button");
+    b.textContent = (m / 1000).toFixed(3) + " km · " + label;
+    b.onclick = () => {
+      $("editor").open = true;
+      jump19(m);
+      $("editor").scrollIntoView();
+    };
+    list.append(b);
+  }
+  for (const v of paired?.shared ?? [])
+    issue(v.from, "양방향 공용 " + Math.round(v.length) + "m");
+  for (const row of paired?.directions21 ?? [])
+    if (row[5]) issue(+row[0], "공사 중 가정 " + row[5]);
+  for (const c of r.layout?.crossings21 ?? [])
+    issue(c.at - 250, "입체교차 추정 " + c.height + "m");
+  for (let i = 0; i < rows.length; i++) {
+    const p = rows[i];
+    if (p.radius && Math.abs(p.radius) < 300) {
+      let low = i;
+      while (
+        i + 1 < rows.length &&
+        rows[i + 1].radius * p.radius > 0 &&
+        Math.abs(rows[i + 1].radius) < 300
+      ) {
+        if (Math.abs(rows[++i].radius) < Math.abs(rows[low].radius)) low = i;
+      }
+      issue(rows[low].s, "급곡선 R" + Math.abs(rows[low].radius).toFixed(1));
+    } else if (Math.abs(p.cross) > 2)
+      issue(p.s, "측방 편차 " + p.cross.toFixed(1) + "m");
+    else if (
+      p.radius * rows[i - 1]?.radius < 0 &&
+      Math.min(Math.abs(p.radius), Math.abs(rows[i - 1].radius)) < 2000
+    )
+      issue(p.s, "곡률 반전");
+  }
+  if (!list.children.length) list.textContent = "검출 항목 없음";
 }

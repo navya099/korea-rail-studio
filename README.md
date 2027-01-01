@@ -1,4 +1,29 @@
-# Korea Rail Studio 0.20 한국어 사용 안내
+# Korea Rail Studio 0.21 한국어 사용 안내
+
+## 복선 경로와 선형 품질 검사
+
+기본값은 공사 중인 구간을 제외합니다. **의성 복선 시뮬레이션**을 체크하고 **청량리 → 모량 → 부전**을 선택하면 원본 OpenStreetMap에서 공사 중으로 표시된 세 연결부를 추가합니다. 반대 방향은 출발·도착 교환으로 확인합니다. 실제 개통 및 열차별 운행선은 미확인입니다. 출처는 [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)이며 관련 way는 [1055326303](https://www.openstreetmap.org/way/1055326303), [1055326297](https://www.openstreetmap.org/way/1055326297), [970877141](https://www.openstreetmap.org/way/970877141)입니다.
+
+- 지도에 표시된 기존 끝점과 공사 중 선분의 좌표가 같은 경우를 이용합니다. 구간마다 임의로 인접선을 건너뛰지 않습니다. 향후 OSM을 갱신하면 세 way의 상태와 좌표를 다시 확인해야 합니다.
+- 방향 미기재 선로 중 중앙·동해·경부·경춘·호남·전라·경전선은 같은 노선의 이웃 선로를 세 지점에서 찾습니다. 3.2~26m 떨어져 있고 방향 차가 약 3.6도 이내인 이웃이 일관되게 왼쪽에 있으면 좌측통행 관행에 따라 탐색 비용을 20% 높입니다. 실제 방향 태그를 변경하지 않습니다.
+- **선형 품질 검사**에서 반대 방향과 같은 링크를 쓴 거리, 공사 중 연결부, 급곡선, 큰 측방 편차와 입체교차를 선택하면 편집기가 해당 위치로 이동합니다. 사용자 고정 경유선과 운행 패턴은 자동 역방향 대조 대상에서 제외합니다. 공용 링크는 단선 또는 역 구내에서도 나타납니다.
+- directions.csv는 출발점 기준입니다. osm_direction은 0 미기재, ±1 권장 방향 일치 또는 역행, 2 일방통행 순방향, 5 건넘선입니다. parallel_inference는 1 좌측통행과 부합, -1 반대, 0 판단 보류입니다. shared_reverse는 양방향이 같은 링크를 역순으로 쓰는 경우 1입니다. construction_way는 시뮬레이션에서 주행한 공사 중 way입니다.
+- 급곡선 부근은 25m 간격 9개 표본에 원을 최소제곱으로 맞춥니다. 잔차가 55cm 이내인 원을 보조 제약으로 사용합니다. 곡률의 2차 차분을 줄여 선형 곡률 변화에 가까운 완화부를 추정하고, 누적 회전과 1차 모멘트를 보존합니다. 실제 설계도상의 원곡선·클로소이드 값은 확인되지 않았습니다.
+- 높이가 다른 교차 링크는 진행각과 OSM 구조 및 레이어를 기준으로 독립된 궤도 메시를 생성합니다. 상대 높이 ±8.2m는 가정값입니다. crossings.csv는 RouteViewer 기준이며 출발점에 250m를 더한 거리입니다. 전체 고가 노선의 종단이나 터널 내부를 복원하지 않습니다.
+
+검증은 프로젝트 폴더에서 실행합니다. 로컬 자료 팩 빌드 방법은 아래에 있습니다.
+
+```
+node test21.cjs
+node audit20.cjs > ../Direction-strict-v021.json
+node audit20.cjs --simulation > ../Direction-v021.json
+python test_busan.py
+python test_pair21.py
+python compare21.py
+```
+
+compare21.py는 v0.20 청량리~부전 ZIP도 필요합니다. 고정 거리 창의 비교이며 버전 간 누적 거리 차이가 있습니다. max_change_per_km은 연속 블록의 곡률 차에 1,000을 곱한 값입니다.
+
 
 ## 다중 철도 선형 자료 통합
 
@@ -22,7 +47,8 @@ node test_fusion.cjs
 node audit20.cjs
 python test_fusion.py
 python test_busan.py
-python compare20.py ../Cheongnyangni-Bujeon-v019.zip ../Cheongnyangni-Bujeon-v020.zip ../Comparison-v020.json
+python test_pair21.py
+python compare21.py
 ```
 
 브라우저 검사는 Linux Chromium과 Playwright가 필요합니다. audit20.cjs는 양방향 공용 링크와 건넘선 위치를 조사합니다. compare20.py는 동일 설정에서 생성한 두 ZIP의 주행 링크와 내보낸 명령을 검사합니다. 측방 편차와 위치 RMS는 원래 OSM 표본을 기준으로 계산합니다. 연속 곡률 부호 전환은 직선 블록 없이 곡선 방향이 바뀌는 횟수이며 실제 선로 변경 횟수와 구별합니다.

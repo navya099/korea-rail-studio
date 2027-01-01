@@ -19,6 +19,7 @@ with sync_playwright() as pw:
     page.locator("#legs select").last.select_option(label="경부선")
     assert page.evaluate("itinerary().map(i=>lines[i]).join('/')")=="경부선/동해선/경부선"
     page.locator("#legs button").last.click()
+    page.check("#simulation21")
     page.click('#busan')
     print(page.inner_text('#msg'),page.inner_text('#summary'),page.inner_text('#curveStats'))
     assert page.is_enabled('#save')
@@ -30,10 +31,10 @@ with sync_playwright() as pw:
     assert all(t["route_m"] is not None for t in audit["checks"])
     page.click('#toggle')
     page.locator('#audit summary').click()
-    page.locator('#map').screenshot(path='../Route-v020.png')
-    page.locator('#geometryPanel').screenshot(path='../Profile-v020.png')
+    page.locator('#map').screenshot(path='../Route-v021.png')
+    page.locator('#geometryPanel').screenshot(path='../Profile-v021.png')
     with page.expect_download(timeout=900000) as dl:page.click('#save')
-    path=Path('../Cheongnyangni-Bujeon-v020.zip')
+    path=Path('../Cheongnyangni-Bujeon-v021.zip')
     dl.value.save_as(path)
     with zipfile.ZipFile(path) as z:
         assert not z.testzip()

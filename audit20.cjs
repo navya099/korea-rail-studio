@@ -7,6 +7,7 @@ const dataset = JSON.parse(
 const directions = require("./directions.json");
 eval(fs.readFileSync("engine.js", "utf8") + "\n(" + inspect.toString() + ")()");
 function inspect() {
+  simulation21 = process.argv.includes("--simulation");
   const start = groups.get("청량리 · 중앙선"),
     end = groups.get("부전 · 동해선");
   const via = ["중앙선", "동해선"].map((n) => lines.indexOf(n));
@@ -45,6 +46,9 @@ function inspect() {
   console.log(
     JSON.stringify(
       {
+        simulation21,
+        forwardConstruction: r.audit.constructionWays,
+        reverseConstruction: reverse.audit.constructionWays,
         forward_m: distance,
         reverse_m: reverse.len,
         edges: r.seq.length,

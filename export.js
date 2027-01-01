@@ -356,6 +356,15 @@ function generate(r, selected, opt) {
         ),
       ].join("\r\n"),
     );
+  const paired = pairedAudit21(r);
+  if (paired)
+    write(
+      "directions.csv",
+      [
+        "from_m,to_m,osm_direction,parallel_inference,shared_reverse,construction_way",
+        ...paired.directions21.map((row) => row.join(",")),
+      ].join("\r\n"),
+    );
   if (r.audit) write("routing.json", JSON.stringify(r.audit, null, 2));
   if (layout)
     stationObjects(
@@ -1093,7 +1102,9 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.20 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.21 " +
+      (simulation21 ? "의성 복선 가정 (개통 미확인)" : "") +
+      " / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

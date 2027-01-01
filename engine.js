@@ -1,6 +1,29 @@
 const [points, lines, ways, stations, houses] = dataset;
 if (directions.length !== ways.length)
   throw Error("선로와 방향 자료의 버전이 다릅니다.");
+// OSM contributors, /tmp/kr.pbf extract. These three Uiseong ways have
+// railway=construction. Include only in the explicit what-if scenario.
+let simulation21 = false;
+const candidates21 = [
+  [1055326303, 0, [128.6924704, 36.3577765], [128.6924481, 36.3578409]],
+  [1055326297, 0, [128.6935475, 36.3493892], [128.6936019, 36.3489301]],
+  [970877141, 2, [128.6936019, 36.3489301], [128.6936144, 36.3487514]],
+];
+for (const [id, type, ...coords] of candidates21) {
+  const nodes = coords.map((p) => {
+    let i = points.findIndex((q) => q[0] === p[0] && q[1] === p[1]);
+    if (i < 0) {
+      i = points.length;
+      points.push([...p, 0]);
+    }
+    return i;
+  });
+  const way = [lines.indexOf("중앙선"), type, "", nodes];
+  way.construction = id;
+  ways.push(way);
+  directions.push(0);
+}
+
 const graph = points.map(() => []),
   groups = new Map();
 const dx = (a, b) =>
@@ -34,6 +57,89 @@ if (groups.has("청량리 · 경원선") && !groups.has("청량리 · 중앙선"
   });
 // Dijkstra over directed edges and the number of ordered lines already entered.
 // Arrivals from opposite directions at a switch must not share a best cost.
+// A parallel main on the left implies the wrong side for a left-running line.
+// Only score selected conventional railways; never override explicit tags.
+let pairing21;
+function side21(a, b, w) {
+  if (
+    ![
+      "중앙선",
+      "동해선",
+      "경부선",
+      "경춘선",
+      "호남선",
+      "전라선",
+      "경전선",
+    ].includes(lines[w[0]])
+  )
+    return 0;
+  const cell = (p) => Math.floor(p[0] * 300) * 50000 + Math.floor(p[1] * 300);
+  if (!pairing21) {
+    pairing21 = new Map();
+    for (const way of ways) {
+      let prev;
+      for (const id of way[3]) {
+        const q = points[id];
+        if (prev) {
+          const len = dist(prev, q);
+          if (len > 1) {
+            const item = {
+              p: prev,
+              w: way,
+              len,
+              x: dx(prev, q) / len,
+              y: dy(prev, q) / len,
+            };
+            let last;
+            for (let j = 0; j <= Math.ceil(len / 150); j++) {
+              const t = j / Math.ceil(len / 150),
+                key = cell([
+                  prev[0] + (q[0] - prev[0]) * t,
+                  prev[1] + (q[1] - prev[1]) * t,
+                ]);
+              if (key === last) continue;
+              if (!pairing21.has(key)) pairing21.set(key, []);
+              pairing21.get(key).push(item);
+              last = key;
+            }
+          }
+        }
+        prev = q;
+      }
+    }
+  }
+  const d = dist(a, b);
+  if (d < 3) return 0;
+  const x = dx(a, b) / d,
+    y = dy(a, b) / d;
+  let sum = 0;
+  for (const f of [0.2, 0.5, 0.8]) {
+    const p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f],
+      key = cell(p);
+    let sign = 0;
+    for (let u = -1; u <= 1; u++)
+      for (let v = -1; v <= 1; v++)
+        for (const e of pairing21.get(key + 50000 * u + v) ?? []) {
+          if (
+            e.w.construction ||
+            e.w === w ||
+            e.w[0] !== w[0] ||
+            Math.abs(x * e.x + y * e.y) < 0.998
+          )
+            continue;
+          const X = dx(p, e.p),
+            Y = dy(p, e.p),
+            along = -X * e.x - Y * e.y;
+          if (along < 0 || along > e.len) continue;
+          const offset = X * y - Y * x;
+          if (Math.abs(offset) >= 3.2 && Math.abs(offset) <= 26)
+            sign |= offset < 0 ? 1 : 2;
+        }
+    sum += sign === 1 ? -1 : sign === 2 ? 1 : 0;
+  }
+  return Math.abs(sum) >= 2 ? Math.sign(sum) : 0;
+}
+
 function search(start, end, prefer, visit, pins = []) {
   const ordered = Array.isArray(prefer) ? prefer : [];
   const q = [],
@@ -88,6 +194,7 @@ function search(start, end, prefer, visit, pins = []) {
       return seq.reverse();
     }
     for (const [v, d, w, dir] of graph[id]) {
+      if (w.construction && !simulation21) continue;
       if (v === prev?.id || dir === -2) continue;
       if (start.virtual && end.virtual && start.l === end.l && w[0] !== start.l)
         continue;
@@ -128,6 +235,7 @@ function search(start, end, prefer, visit, pins = []) {
         : prefer < 0 || prefer === l;
       const factor = match ? 1 : lines[l].startsWith("미분류") ? 1.3 : 4;
       const penalty =
+        (!dir && side21(points[id], points[v], w) < 0 ? d * 0.2 : 0) +
         (dir === -1 ? d * 40 + 100 : 0) +
         (dir === 5 && cur.w !== w ? 1250 : 0) +
         (graph[id].length > 2 ? 12000 : 80) * turn * turn;
@@ -364,6 +472,10 @@ function routeAudit(r, ordered) {
     }
   }
   return {
+    simulation21,
+    constructionWays: [
+      ...new Set(r.seq.map((e) => e[2].construction).filter(Boolean)),
+    ],
     ordered: names,
     junction_m: junction,
     opposing_m: Math.round(conflict),
@@ -372,4 +484,46 @@ function routeAudit(r, ordered) {
     checks,
     changes,
   };
+}
+
+function pairedAudit21(r) {
+  if (!r.request || !r.audit || r.pins?.length) return null;
+  if (r.paired21) return r.paired21;
+  const { start, end, prefer } = r.request;
+  const rev = search(
+    end,
+    start,
+    Array.isArray(prefer) ? [...prefer].reverse() : prefer,
+  );
+  const reverse = new Map(rev.map(([a, b]) => [b, a]));
+  const shared = [],
+    directions21 = [];
+  let m = 0,
+    previous = false;
+  for (const [a, b, w, d, dir] of r.seq) {
+    const common = reverse.get(a) === b;
+    if (common) {
+      if (!previous) shared.push({ from: m, length: 0 });
+      shared.at(-1).length += d;
+    }
+    const side = !dir ? side21(a, b, w) : 0;
+    directions21.push([
+      m.toFixed(2),
+      (m + d).toFixed(2),
+      dir,
+      side,
+      rev.length ? +common : "",
+      w.construction ?? "",
+    ]);
+    previous = common;
+    m += d;
+  }
+  return (r.paired21 = {
+    shared,
+    directions21,
+    available: !!rev.length,
+    reverseConstruction: [
+      ...new Set(rev.map((e) => e[2].construction).filter(Boolean)),
+    ],
+  });
 }

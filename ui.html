@@ -3,7 +3,7 @@
 *{box-sizing:border-box}body{margin:0;background:#eff3f5;color:#182d40;font:15px/1.55 "Malgun Gothic",sans-serif}header{background:#112b40;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header b{font-size:21px}header span{margin-left:auto;color:#a8c8d7}svg{width:36px}main{display:grid;grid-template-columns:326px 1fr;gap:22px;margin:26px auto;max-width:1240px;width:93%}section,aside{background:white;border:1px solid #dce4e8;border-radius:15px;padding:22px;min-width:0}h2{font-size:18px;margin:0 0 15px}label{display:block;margin:9px 0;color:#415869}input,select,button{font:inherit;accent-color:#007f76}input:not([type=checkbox]),select,button{width:100%;border-radius:8px;padding:9px;border:1px solid #ccdade;color:#18374e;background:white}button{cursor:pointer;font-weight:bold}button:hover{filter:brightness(.95)}button.primary{background:#097d73;border:none;color:white;padding:12px}button:disabled{opacity:.45;cursor:default}hr{border:0;border-top:1px solid #e3e9ed;margin:19px 0}small,footer{font-size:13px;color:#586f7e}canvas{width:100%;height:340px;display:block;border-radius:10px;background:#122f41}#summary{display:flex;gap:4%;margin:16px 0}#summary b{font: bold 22px sans-serif;display:block}#stops{max-height:224px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px}#stops label{background:#eff5f6;border-radius:7px;padding:7px;margin:0;font-size:14px}#stops small{display:block;margin-left:24px}.row{display:flex;align-items:center;gap:9px;justify-content:space-between;margin:12px 0}.row button{width:auto;padding:5px 10px;font-size:13px}.row h2{margin:0}#msg{color:#9b441f;margin:10px 0}footer{width:93%;max-width:1240px;margin:20px auto}a{color:#08726b}#via{overflow:auto;max-height:60px} @media(max-width:800px){main{grid-template-columns:1fr}header span{display:none}}
 #editor{margin:16px 0;border:1px solid #bed4da;border-radius:12px;padding:14px;background:#f6fafb;min-width:0}#editor summary{cursor:pointer;color:#07645f;font-weight:bold}#editor input,#editor select{min-width:0;width:100%}#editor .row{flex-wrap:wrap}#editor label{min-width:0;margin:3px 0;display:block;font-size:13px}#editor .row label{flex:1}#editor .fields19{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:7px;margin:8px 0}#railMap{height:auto;cursor:crosshair}#pinInfo,#kmNear,#impact19,#status19{font-size:14px;overflow-wrap:anywhere;margin:6px 0;color:#175574}#impact19,#status19{color:#954919}#edits19{max-height:240px;overflow:auto}#editor button{margin:0}#editor [hidden]{display:none}
 </style>
-<header><svg viewBox="0 0 40 40" fill="none" stroke="#67e1c7" stroke-width="3"><rect x="6" y="3" width="28" height="28" rx="7"/><path d="M6 18H34M20 4V18M12 30L6 38M28 30L34 38M11 24H16M24 24H29"/></svg><b>Korea Rail Studio</b><span>OpenBVE &nbsp; / &nbsp; 대한민국 철도 &nbsp; · &nbsp; 0.20</span></header>
+<header><svg viewBox="0 0 40 40" fill="none" stroke="#67e1c7" stroke-width="3"><rect x="6" y="3" width="28" height="28" rx="7"/><path d="M6 18H34M20 4V18M12 30L6 38M28 30L34 38M11 24H16M24 24H29"/></svg><b>Korea Rail Studio</b><span>OpenBVE &nbsp; / &nbsp; 대한민국 철도 &nbsp; · &nbsp; 0.21</span></header>
 <main><aside><h2>운행 구간</h2>
 <label>운행 유형<select id="pattern"><option value="">전국 자유 경로</option><optgroup label="서울 ↔ 수원 · 지도 운행 경로"><option value="regular">일반열차 · 무궁화호 기준</option><option value="local">1호선 완행</option><option value="express">1호선 천안급행 · 서울역 출발 계통</option><option value="ktx">KTX 수원 경유 · 하행</option></optgroup></select></label>
 <label>편성 길이 (m)<input id="trainLength" disabled type="number" value="200" min="10" max="500" step="1"></label>
@@ -14,6 +14,7 @@
 <button id="auto">노선 양 끝 추정</button><small>연결된 긴 구간 양 끝에 가상역 생성</small><label>출발역<input id="from" list="options" value="서울 · 경부선"></label>
 <label>도착역<input id="to" list="options" value="수원 · 경부선"></label><datalist id="options"></datalist>
 <div class="row"><button id="swap">⇅ 방향 전환</button><small>역 이름으로 검색</small></div>
+<label><input type="checkbox" id="simulation21"> 의성 복선 시뮬레이션</label><small>OSM 공사 중 연결부 3개를 가정합니다. 개통 미확인 · 변경 후 경로를 다시 찾으세요.</small>
 <button id="find" class="primary">경로 찾기</button><div id="msg" role="status"></div><hr>
 <h2>신호 및 운전</h2>
 <label>신호 방식<select id="aspect"><option value="5">5현시 · 기본</option><option value="4">4현시</option><option value="3">3현시</option><option value="0">신호 없음</option></select></label>
@@ -43,7 +44,7 @@
 <section><div class="row"><h2 id="title">노선 미리보기</h2><small>북쪽 ↑ &nbsp; · &nbsp; 25 m 간격</small></div>
 <canvas id="map" width="1600" height="680"></canvas>
 <div id="summary"></div><small id="via"></small>
-<div id="audit"></div><small id="curveStats"></small><div id="geometryPanel"><div class="row"><h2>선형과 종단면</h2><small id="fitError"></small></div>
+<div id="audit"></div><details id="qa21"><summary>선형 품질 검사</summary><p id="mode21"></p><div id="issues21" style="max-height:240px;overflow:auto"></div></details><small id="curveStats"></small><div id="geometryPanel"><div class="row"><h2>선형과 종단면</h2><small id="fitError"></small></div>
 <canvas id="profilePlot" width="1440" height="390" style="height:auto;aspect-ratio:144/39;cursor:crosshair"></canvas>
 <small>회색 지표 · 민트색 추정 선로 · 주황색 캔트　|　가로띠는 터널(회청색)과 교량(하늘색)입니다.</small>
 <input id="profileAt" type="range" min="0" step="25" value="0" style="width:100%" aria-label="종단면 위치">
@@ -218,6 +219,7 @@ $('trainLength').oninput=()=>{
 function run(custom){
  $('msg').textContent='';$('result').textContent=''
  try{
+ simulation21=$('simulation21').checked
  const key=id=>{const v=$(id).value.trim();return groups.get(v)||groups.get(v+' · '+lines[id==='to'&&extraLines().length?extraLines().at(-1).value:$('line').value])}
  const a=key('from'),b=key('to')
  if(!a||!b)throw Error('목록에서 역과 노선을 선택하세요.')
@@ -260,6 +262,7 @@ $('toggle').onclick=()=>{
  for(const c of document.querySelectorAll('#stops input:enabled'))c.checked=all
  $('toggle').textContent=all?'양 끝 역만 선택':'모두 선택';draw()
 }
+$('simulation21').onchange=()=>{$('save').disabled=true;$('msg').textContent='복선 조건이 변경되었습니다. 경로 찾기를 눌러 주세요.'}
 $('find').onclick=run
 for(const id of ['from','to','line']){
  $(id).oninput=()=>{$('save').disabled=true;$('msg').textContent='경로 찾기를 눌러 갱신하세요.'}
