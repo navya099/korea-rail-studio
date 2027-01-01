@@ -289,16 +289,34 @@ function adjacent(x, y, z, end, slab) {
   ];
   let mesh = face(
     panel(-1.65, 1.65, -0.204, -0.204),
-    white,
-    slab ? "adjConcrete" : "adjTrack",
-    1,
-    cm((end - z) / 2.5),
+    slab ? white : "143,135,132",
+    slab ? "adjConcrete" : "gravel_floor_02",
+    slab ? 1 : 2,
+    cm((end - z) / (slab ? 2.5 : 1.667)),
   );
+  if (!slab && end > z) {
+    const ties = [[], []];
+    const edge = (a, b) => cm(x + ((y - x) * (a - z)) / (end - z) + b);
+    for (let j = 0; j < 40; j++) {
+      const a = j * 0.625 + 0.1825,
+        b = a + 0.26;
+      if (a < z || b > end) continue;
+      ties[j % 2].push([
+        [edge(a, -1.25), -0.175, a],
+        [edge(a, 1.25), -0.175, a],
+        [edge(b, 1.25), -0.175, b],
+        [edge(b, -1.25), -0.175, b],
+      ]);
+    }
+    ties.forEach((v, i) => {
+      if (v.length) mesh += quads(v, i ? "146,143,133" : "155,153,148");
+    });
+  }
   for (const s of [-1, 1]) {
     mesh += face(
       panel(s * 1.65, s * 2, -0.204, -0.51),
-      slab ? grey : white,
-      slab ? "" : "ballast",
+      slab ? grey : "159,154,152",
+      slab ? "" : "gravel_floor_02",
       0.15,
       cm((end - z) / 2.5),
     );
@@ -342,6 +360,12 @@ function gantry(l, h, mid) {
       box(x - 0.14, 0.22, -0.14, 0.28, 7.94, 0.28, grey) +
       box(x - 0.15, 0.6, -0.15, 0.3, 0.52, 0.3, gold) +
       box(x - 0.155, 0.8, -0.155, 0.31, 0.18, 0.31, dark);
+  for (const x of stops) {
+    m += box(x - 0.24, 0.22, -0.23, 0.48, 0.055, 0.46, dark);
+    for (const a of [-0.19, 0.19])
+      for (const b of [-0.18, 0.18])
+        m += box(x + a - 0.023, 0.275, b - 0.023, 0.046, 0.064, 0.046, grey);
+  }
   for (const y of [7.16, 8.02]) m += box(l, y, -0.1, h - l, 0.14, 0.2, grey);
   const n = Math.ceil((h - l) / 1.6);
   for (let j = 0; j < n; j++)
@@ -390,10 +414,10 @@ function emitLayout(layout, opt, add, object, place, write, r) {
         [1.5, -0.265, 25],
         [-1.5, -0.265, 25],
       ],
-      white,
-      "ballast",
-      1,
-      10,
+      "143,135,132",
+      "gravel_floor_02",
+      2,
+      15,
     ),
   );
   const joints = ["route_m,lateral_m,osm_node_index"];
@@ -472,6 +496,7 @@ function layoutPreview(r) {
     k = Math.floor(at / 25);
   ctx.fillStyle = "#102c41";
   ctx.fillRect(0, 0, el.width, el.height);
+  nearbyRoads(r, at);
   const X = (s) => 720 + (s - at) * 2.25,
     Y = (x) => 180 + (x * 163) / layout.width;
   ctx.strokeStyle = "#234359";

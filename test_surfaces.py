@@ -10,7 +10,7 @@ kinds = {(row[0], row[1]) for row in areas + stops}
 
 
 def check(sample, plazas):
-    with ZipFile("../" + sample + "-v016.zip") as z:
+    with ZipFile("../" + sample + "-v017.zip") as z:
         def rows(name):
             return list(csv.DictReader(z.read(name + ".csv").decode("utf-8-sig").splitlines()))
 

@@ -16,7 +16,7 @@ svg{width:100%;background:#142f43;border:1px solid #486171;border-radius:10px}
 label{margin-right:1.3em;white-space:nowrap}input{accent-color:#60debf}
 #hall:checked~section .hall,#pads:checked~section .pads,#rail:checked~section .rail{display:none}
 text{font:6px sans-serif;fill:#bacfdf}
-</style><body><b style="color:#68dbc2">KOREA RAIL STUDIO　/　0.16</b>
+</style><body><b style="color:#68dbc2">KOREA RAIL STUDIO　/　0.17</b>
 <h1>역사와 승강장 배치</h1>
 <p>노선 진행 방향 →　·　숫자는 RouteViewer 거리(m)　·　선로 중심 기준으로 투영한 모형 배치도</p>
 <input type=checkbox id=hall><label for=hall style="color:#60debf">역사 숨기기</label>
@@ -35,7 +35,7 @@ def polygon(points):
 for name,sample,origin,ref in [('서울','Seoul-Yeongdeungpo',250,-7307085),
                               ('용산','Seoul-Yeongdeungpo',2975,210309806),
                               ('청량리','Cheongnyangni-Hoegi',250,330258689)]:
-    with ZipFile('../'+sample+'-v016.zip') as z:
+    with ZipFile('../'+sample+'-v017.zip') as z:
         def rows(key):
             return csv.DictReader(z.read(key+'.csv').decode('utf-8-sig').splitlines())
         path=[(float(p['longitude']),float(p['latitude'])) for p in rows('profile')]
@@ -70,4 +70,4 @@ for name,sample,origin,ref in [('서울','Seoul-Yeongdeungpo',250,-7307085),
             html.append(f'<text x="{d}" y="171" text-anchor="middle">{d+origin}</text>')
         html.append('</svg></section>')
 html.append('<p>© OpenStreetMap contributors · ODbL 1.0　|　역사 외곽선과 배선은 지도 기반이며 일부 승강장과 선로 연장부는 추정값입니다.</p></body></html>')
-Path('../Station-Plans-v016.html').write_text('\n'.join(html))
+Path('../Station-Plans-v017.html').write_text('\n'.join(html))

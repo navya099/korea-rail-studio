@@ -73,7 +73,15 @@ function generate(r, selected, opt) {
   const object = (key, build) => {
     if (!ids.has(key)) {
       ids.set(key, ids.size);
-      write(folder + key + ".csv", build());
+      const mesh = build();
+      write(
+        folder + key + ".csv",
+        /^(map[0-9]|urban_|rural_|cabinet|gantry|service|tension|cityBlock)/.test(
+          key,
+        )
+          ? batchBoxes(mesh)
+          : mesh,
+      );
     }
     return ids.get(key);
   };
@@ -173,6 +181,9 @@ function generate(r, selected, opt) {
     );
 
   const env = roadside(r, opt, files, folder, object, place, write, noise);
+  if (opt.detail && !opt.lite)
+    mappedUtilities(r, opt, object, place, write, env.record);
+  exportRoads(r, write);
   const urban = new Set();
   for (const b of r.buildings)
     if (Math.abs(b.x) < 105) {
@@ -192,12 +203,12 @@ function generate(r, selected, opt) {
             [x + side * b, y, 25],
             [x + side * a, y, 25],
           ],
-          white,
+          tex === "gravel_floor_02" ? "143,135,132" : white,
           tex,
-          1,
+          tex === "gravel_floor_02" ? 2.67 : 1,
           repeats,
         );
-      mesh += strip(-6.4, -2, -0.455, "ballast", 9);
+      mesh += strip(-6.4, -2, -0.455, "gravel_floor_02", 15);
       mesh += box(x - side * 2 - 0.12, -0.46, 0, 0.24, 0.14, 25, grey);
       mesh += box(x - side * 1.7 - 0.1, -0.46, 0, 0.2, 0.14, 25, grey);
       mesh += strip(-1.6, 0, -0.395, "tiledPath", 6);
@@ -264,10 +275,16 @@ function generate(r, selected, opt) {
       g.fillRect(0, 0, 512, 256);
       g.fillStyle = "#504637";
       g.fillRect(249, 90, 14, 166);
-      const colors = [
-        ["#243e2b", "#3d6338", "#618344", "#89a256"],
-        ["#39442b", "#5b7136", "#829344", "#aab65b"],
-      ][variant];
+      const colors =
+        {
+          spring: ["#415e31", "#5a853c", "#87aa4c", "#b4c779"],
+          fall: ["#693e24", "#95491e", "#c7762e", "#d6ac46"],
+          winter: ["#574a38", "#716450", "#837861", "#9d9274"],
+        }[opt.season] ||
+        [
+          ["#243e2b", "#3d6338", "#618344", "#89a256"],
+          ["#39442b", "#5b7136", "#829344", "#aab65b"],
+        ][variant];
       for (let i = 0; i < 3800; i++) {
         const a = rnd() * Math.PI * 2,
           r =
@@ -523,10 +540,10 @@ function generate(r, selected, opt) {
                 [d - 0.3, y, 25],
                 [c + 0.3, y, 25],
               ],
-              "218,213,205",
-              "ballast",
-              Math.max(1, Math.round((h - l) / 3.3)),
-              10,
+              "143,135,132",
+              "gravel_floor_02",
+              Math.max(1, Math.round((h - l) / 1.65)),
+              15,
             ),
           ),
         );
@@ -555,10 +572,10 @@ function generate(r, selected, opt) {
                 [right, -0.48, 25],
                 [left, -0.48, 25],
               ],
-              white,
-              "ballast",
-              6,
-              6,
+              "143,135,132",
+              "gravel_floor_02",
+              (right - left) / 1.65,
+              15,
             );
             for (const x of [left, right]) {
               const toe = x + Math.sign(x) * drop * 1.7;
@@ -696,6 +713,22 @@ function generate(r, selected, opt) {
           verge(city, vl, vr),
         ),
       );
+      if (!opt.lite && i >= 0 && i < r.path.length && !stopZone) {
+        for (const side of [-1, 1]) {
+          const edge = side < 0 ? vl : vr;
+          place(
+            s,
+            object("serviceStrip" + side, () => serviceStrip(side)),
+            edge,
+          );
+          env.record(s + 12, "manhole", cm(edge + side * 6.96));
+          if (city && i % 16 === (side < 0 ? 5 : 12)) {
+            const gate = edge + side * 8;
+            place(s + 12, object("serviceGate", gateModel), gate);
+            env.record(s + 12, "maintenance_gate", gate);
+          }
+        }
+      }
       if (
         !stopZone &&
         i >= 0 &&
@@ -710,6 +743,20 @@ function generate(r, selected, opt) {
           x,
         );
         env.record(s + 8, t ? "telecom" : "power", x);
+        if (!opt.lite) {
+          place(
+            s + 6,
+            object(
+              "relayMarker",
+              () =>
+                box(-0.16, -0.53, -0.145, 0.32, 0.82, 0.29, grey) +
+                box(-0.2, 0.29, -0.19, 0.4, 0.09, 0.38, gold) +
+                box(-0.17, 0.08, -0.15, 0.34, 0.1, 0.3, dark),
+            ),
+            x,
+          );
+          env.record(s + 6, "relay_marker", x);
+        }
         lastCab = s;
       }
       for (const { s: at, x, k } of env.byPosition.get(s / 25) || []) {
@@ -1033,7 +1080,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.16 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.17 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

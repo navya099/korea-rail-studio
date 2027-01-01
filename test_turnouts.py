@@ -49,6 +49,7 @@ def generate():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--no-sandbox'])
         page = browser.new_page()
+        page.on("pageerror",lambda e:print(e,flush=True))
         page.set_default_timeout(360000)
         page.set_content(Path('Rail.html').read_text())
         for line,start,end,name in [
@@ -64,7 +65,7 @@ def generate():
             assert page.evaluate('current.list.at(-1).name') == end
             with page.expect_download() as dl:
                 page.click('#save')
-            dl.value.save_as(Path('..')/(name+'-v016.zip'))
+            dl.value.save_as(Path('..')/(name+'-v017.zip'))
         browser.close()
 
 
@@ -73,7 +74,7 @@ if __name__ == '__main__':
     if '--generate' in sys.argv:
         generate()
     for name in ['Seoul-Yeongdeungpo','Cheongnyangni-Hoegi']:
-        ts=check(Path('..')/(name+'-v016.zip'))
+        ts=check(Path('..')/(name+'-v017.zip'))
         assert {int(t['estimated_number']) for t in ts}=={8,10,12,15}
         for station in ([250,2975] if name.startswith('Seoul') else [250]):
             assert any(abs(float(t['route_m'])-station)<500 and

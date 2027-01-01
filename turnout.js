@@ -129,13 +129,13 @@ function pointwork(p, origin, slab, lite) {
     [v + h, Y, local(b)],
     [v - h, y, local(b)],
   ];
-  const bed = slab ? "slab" : "bed";
+  const bed = slab ? "slab" : "gravel_floor_02";
   m += face(
     panel(p.s, p.end, p.x, p.y, 1.65, 1.65, -0.252),
-    white,
+    slab ? white : "143,135,132",
     bed,
-    1,
-    (p.end - p.s) / 2.5,
+    2,
+    (p.end - p.s) / 1.667,
   );
   for (const sign of [-1, 1])
     m += face(
@@ -149,8 +149,8 @@ function pointwork(p, origin, slab, lite) {
         sign > 0 ? -0.252 : -0.51,
         sign > 0 ? -0.51 : -0.252,
       ),
-      white,
-      "ballast",
+      "159,154,152",
+      "gravel_floor_02",
       0.14,
       (p.end - p.s) / 2.5,
     );

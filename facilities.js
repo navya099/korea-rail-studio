@@ -53,6 +53,19 @@ function roadside(r, opt, files, folder, object, place, write, noise) {
     }
   }
   if (opt.detail) {
+    paint("restricted", (g) => {
+      g.fillStyle = "#f5f2e5";
+      g.fillRect(0, 0, 512, 256);
+      g.fillStyle = "#ae2426";
+      g.fillRect(7, 7, 498, 129);
+      g.fillStyle = "white";
+      g.textAlign = "center";
+      g.font = "bold 92px sans-serif";
+      g.fillText("출입금지", 256, 104);
+      g.fillStyle = "#192c37";
+      g.font = "bold 51px sans-serif";
+      g.fillText("철도시설 보호구역", 256, 211, 484);
+    });
     paint("meshFence", (g) => {
       g.clearRect(0, 0, 512, 256);
       g.fillStyle = "#415d5c";
@@ -87,9 +100,11 @@ function roadside(r, opt, files, folder, object, place, write, noise) {
       for (let n = 0; n < 1900; n++) {
         const x = rnd() * 512,
           y = 230 - rnd() * (125 + 60 * Math.sin(x / 36));
-        g.strokeStyle = ["#6c762c", "#93974c", "#465624", "#ad9e5d", "#515d29"][
-          n % 5
-        ];
+        g.strokeStyle = ({
+          spring: ["#9cb652", "#729841", "#557f30"],
+          fall: ["#b49450", "#987336", "#a7884a"],
+          winter: ["#a8946e", "#877552", "#c5b38a"],
+        }[opt.season] || ["#6c762c", "#93974c", "#465624"])[n % 3];
         g.lineWidth = 1 + rnd() * 3;
         g.beginPath();
         g.moveTo(x, 256);

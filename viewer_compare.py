@@ -5,16 +5,16 @@ from pathlib import Path
 
 root = Path("..")
 scenes = [
-    ("서울역 환승센터", "Seoul-Bus", "도로 표면과 버스 전면, 정류장 주변의 재질"),
+    ("서울역 궤도", "Seoul-Track", "본선과 인접선 자갈 재질, 침목과 레일"),
     ("서울역 출발", "Seoul-Exit", "자갈도상과 침목의 명도, 원거리 대기색"),
-    ("용산역 광장", "Yongsan-Plaza", "광장 포장과 가로수, 유리와 외벽의 명암"),
-    ("청량리역 광장", "Cheongnyangni-Plaza", "실사 포장과 가로수 하부, 차량과 건물"),
+    ("용산역 광장", "Yongsan-Plaza", "광장 가로수와 승하차 시설"),
+    ("청량리역 정류장", "Cheongnyangni-Avenue", "정류장과 주변 도로"),
     ("청량리역 교차로", "Cheongnyangni-Crossing", "아스팔트 재질, 차선과 차량 외형"),
 ]
 data = []
 for title, key, caption in scenes:
     images = []
-    for v in ("015", "016"):
+    for v in ("016", "017"):
         path = root / f"v{v}-{key}.png"
         images.append("data:image/png;base64," + base64.b64encode(path.read_bytes()).decode())
     data.append([title, caption, images])
@@ -35,8 +35,8 @@ dialog{padding:0;background:none;border:0;max-width:96vw}dialog img{max-height:9
 dialog::backdrop{background:#000c} @media(max-width:800px){main{grid-template-columns:1fr}}
 </style><small>KOREA RAIL STUDIO　/　ROUTEVIEWER</small>
 <h1>도심 경관 비교</h1><nav></nav><p id="desc"></p>
-<main><figure><figcaption>v0.15</figcaption><img alt="이전 버전" tabindex="0"></figure>
-<figure><figcaption>v0.16</figcaption><img alt="새 버전" tabindex="0"></figure></main>
+<main><figure><figcaption>v0.16</figcaption><img alt="이전 버전" tabindex="0"></figure>
+<figure><figcaption>v0.17</figcaption><img alt="새 버전" tabindex="0"></figure></main>
 <p>두 버전에서 같은 노선 위치를 촬영했습니다. 카메라 높이와 각도는 다를 수 있습니다. 사진을 누르면 확대됩니다.</p>
 <dialog aria-label="확대 화면"><img alt="확대된 RouteViewer 화면"></dialog>
 <script>
@@ -54,4 +54,4 @@ for(const img of images){
 }
 dlg.onclick=()=>dlg.close();nav.firstElementChild.click()
 </script></html>"""
-(root / "RouteViewer-Compare-v016.html").write_text(doc.replace("DATA", json.dumps(data)), encoding="utf-8")
+(root / "RouteViewer-Compare-v017.html").write_text(doc.replace("DATA", json.dumps(data)), encoding="utf-8")

@@ -162,17 +162,13 @@ function district(r, opt, rows, files, folder, write, noise, grove) {
               slab(a, b, -0.35, 0.11, 0.025, 5, white);
               slab(a, b, -0.35, 2.6, 0.025, 0.11, white);
               if ((bays + id) % 3 && bays < 10) {
-                slab(
-                  a + 0.37,
-                  b + 0.32,
-                  -0.29,
-                  1.86,
-                  0.83,
-                  4.32,
+                m += vehicleDetails(
+                  (u, v, h) => [u, h - 0.35, v],
+                  a + 1.3,
+                  b + 2.54,
+                  bays % 2 ? 1 : -1,
                   [white, grey, dark][(id + bays) % 3],
                 );
-                slab(a + 0.5, b + 1.12, 0.54, 1.6, 0.55, 2.37, "43,59,71");
-                slab(a + 0.5, b + 1.12, 1.09, 1.6, 0.08, 2.37, grey);
               }
               bays++;
             }
@@ -214,6 +210,12 @@ function district(r, opt, rows, files, folder, write, noise, grove) {
       )
         continue;
       shelters.push([X, Y]);
+      if (id % 3 !== 0 && Math.abs(z) < 100) {
+        for (let j = 0; j < 1 + (id % 3); j++) {
+          const style = (id + j) % 4;
+          m += commuter(style, x + 0.68, z + 1.35 * j - 1);
+        }
+      }
       stops++;
       const a = x - 1.45,
         b = z - 3.6;
