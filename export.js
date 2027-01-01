@@ -344,6 +344,8 @@ function generate(r, selected, opt) {
   operationReport(r, selected, write);
   const layout = opt.layout;
   const geometry = routeGeometry(r, opt);
+  write("alignment-project.json",JSON.stringify(editProject(r),null,2));
+  write("alignment-input.csv",editCSV(r.edits??[]));
   if (r.audit) write("routing.json", JSON.stringify(r.audit, null, 2));
   if (layout)
     stationObjects(
@@ -1081,7 +1083,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.18 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.19 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky

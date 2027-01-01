@@ -80,5 +80,13 @@ function test() {
   );
   assert.equal(path(3, [0, 2, 1]).length, 0);
   assert.equal(path(4, [0, 1, 2]).length, 0);
+  const pinned = (pins) =>
+    search({ ids: [offset] }, { ids: new Set([offset + 3]) }, -1, null, pins);
+  const firstEdge = [offset, offset + 1],
+    secondEdge = [offset + 1, offset + 2];
+  assert.equal(pinned([]).length, 1);
+  assert.equal(pinned([firstEdge, secondEdge]).length, 3);
+  assert.equal(pinned([secondEdge, firstEdge]).length, 0);
+  assert.equal(pinned([[offset + 2, offset + 1]]).length, 0);
   console.log("OK");
 }

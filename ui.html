@@ -1,8 +1,9 @@
 <!doctype html><html lang="ko"><meta charset="utf-8"><title>Korea Rail Studio • OpenBVE</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff3f5;color:#182d40;font:15px/1.55 "Malgun Gothic",sans-serif}header{background:#112b40;color:white;padding:19px 5%;display:flex;align-items:center;gap:14px}header b{font-size:21px}header span{margin-left:auto;color:#a8c8d7}svg{width:36px}main{display:grid;grid-template-columns:326px 1fr;gap:22px;margin:26px auto;max-width:1240px;width:93%}section,aside{background:white;border:1px solid #dce4e8;border-radius:15px;padding:22px;min-width:0}h2{font-size:18px;margin:0 0 15px}label{display:block;margin:9px 0;color:#415869}input,select,button{font:inherit;accent-color:#007f76}input:not([type=checkbox]),select,button{width:100%;border-radius:8px;padding:9px;border:1px solid #ccdade;color:#18374e;background:white}button{cursor:pointer;font-weight:bold}button:hover{filter:brightness(.95)}button.primary{background:#097d73;border:none;color:white;padding:12px}button:disabled{opacity:.45;cursor:default}hr{border:0;border-top:1px solid #e3e9ed;margin:19px 0}small,footer{font-size:13px;color:#586f7e}canvas{width:100%;height:340px;display:block;border-radius:10px;background:#122f41}#summary{display:flex;gap:4%;margin:16px 0}#summary b{font: bold 22px sans-serif;display:block}#stops{max-height:224px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:7px}#stops label{background:#eff5f6;border-radius:7px;padding:7px;margin:0;font-size:14px}#stops small{display:block;margin-left:24px}.row{display:flex;align-items:center;gap:9px;justify-content:space-between;margin:12px 0}.row button{width:auto;padding:5px 10px;font-size:13px}.row h2{margin:0}#msg{color:#9b441f;margin:10px 0}footer{width:93%;max-width:1240px;margin:20px auto}a{color:#08726b}#via{overflow:auto;max-height:60px} @media(max-width:800px){main{grid-template-columns:1fr}header span{display:none}}
+#editor{margin:16px 0;border:1px solid #bed4da;border-radius:12px;padding:14px;background:#f6fafb;min-width:0}#editor summary{cursor:pointer;color:#07645f;font-weight:bold}#editor input,#editor select{min-width:0;width:100%}#editor .row{flex-wrap:wrap}#editor label{min-width:0;margin:3px 0;display:block;font-size:13px}#editor .row label{flex:1}#editor .fields19{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:7px;margin:8px 0}#railMap{height:auto;cursor:crosshair}#pinInfo,#kmNear,#impact19,#status19{font-size:14px;overflow-wrap:anywhere;margin:6px 0;color:#175574}#impact19,#status19{color:#954919}#edits19{max-height:240px;overflow:auto}#editor button{margin:0}#editor [hidden]{display:none}
 </style>
-<header><svg viewBox="0 0 40 40" fill="none" stroke="#67e1c7" stroke-width="3"><rect x="6" y="3" width="28" height="28" rx="7"/><path d="M6 18H34M20 4V18M12 30L6 38M28 30L34 38M11 24H16M24 24H29"/></svg><b>Korea Rail Studio</b><span>OpenBVE &nbsp; / &nbsp; 대한민국 철도 &nbsp; · &nbsp; 0.18</span></header>
+<header><svg viewBox="0 0 40 40" fill="none" stroke="#67e1c7" stroke-width="3"><rect x="6" y="3" width="28" height="28" rx="7"/><path d="M6 18H34M20 4V18M12 30L6 38M28 30L34 38M11 24H16M24 24H29"/></svg><b>Korea Rail Studio</b><span>OpenBVE &nbsp; / &nbsp; 대한민국 철도 &nbsp; · &nbsp; 0.19</span></header>
 <main><aside><h2>운행 구간</h2>
 <label>운행 유형<select id="pattern"><option value="">전국 자유 경로</option><optgroup label="서울 ↔ 수원 · 지도 운행 경로"><option value="regular">일반열차 · 무궁화호 기준</option><option value="local">1호선 완행</option><option value="express">1호선 천안급행 · 서울역 출발 계통</option><option value="ktx">KTX 수원 경유 · 하행</option></optgroup></select></label>
 <label>편성 길이 (m)<input id="trainLength" disabled type="number" value="200" min="10" max="500" step="1"></label>
@@ -47,6 +48,29 @@
 <small>회색 지표 · 민트색 추정 선로 · 주황색 캔트　|　가로띠는 터널(회청색)과 교량(하늘색)입니다.</small>
 <input id="profileAt" type="range" min="0" step="25" value="0" style="width:100%" aria-label="종단면 위치">
 <div id="geometryReadout" style="color:#185672;font-weight:bold"></div></div>
+<details id="editor"><summary>선형 편집기　·　주행선 선택 / KMZ 대조 / 제원 입력</summary>
+<div class="row"><label>출발 기준 (m)<input type="number" min="0" step="25" id="alignAt" value="0"></label><label>표시 폭<select id="zoom19"><option>200</option><option selected>500</option><option>1000</option><option>3000</option></select></label><button id="prev19">◀</button><button id="next19">▶</button></div>
+<canvas id="railMap" width="1400" height="490"></canvas>
+<small>진행 방향 →　민트 주행선 · 회색 선택 후보 · 금색 KML · 분홍 편집선</small>
+<div id="pinInfo"></div><div class="row"><button id="useRail">선택 선로 경유</button><button id="sample19">모량 연습 구간</button><button id="undo19">편집 취소</button><button id="clear19">원래 경로 복원</button></div>
+<label>Google Earth 대조 자료<input type="file" id="kmlFile" accept=".kmz,.kml"></label>
+<small id="kmStats">선형과 지점만 기기에서 읽습니다. 고도는 적용하지 않습니다.</small>
+<select id="kmFolder" aria-label="KML 폴더"><option value="">모든 폴더</option></select><div id="kmNear"></div>
+<hr><b>구간 제원</b> <small>25 m 단위 · 끝 위치 제외 · 빈칸은 자동 유지</small>
+<div class="fields19">
+<label>시작 m<input id="editStart" type="number" step="25" min="0" value="0"></label>
+<label>끝 m<input id="editEnd" type="number" step="25" min="25" value="200"></label>
+<label>반경 m<input id="editR" type="number" step="any" placeholder="−좌 / +우"></label>
+<label>구배 ‰<input id="editP" type="number" step="any" placeholder="±60"></label>
+<label>각 끝 완화 m<input id="editL" type="number" step="25" min="0" value="50"></label>
+</div>
+<small>직선은 반경 0, 곡선은 절댓값 100 m 이상입니다. 완화 길이는 구간의 절반까지 적용합니다.</small>
+<div class="row"><button id="markStart">현재 위치부터</button><button id="markEnd">여기까지</button><button id="apply19" class="primary">구간 반영</button></div>
+<div id="edits19"></div><div id="impact19"></div>
+<div class="row"><button id="csv19">CSV 저장</button><button id="project19">편집 파일 저장</button><button id="load19">CSV / JSON 열기</button></div>
+<input hidden id="source19" type="file" accept=".csv,.json">
+<small>CSV는 구간 목록을 교체합니다. JSON은 같은 출발·도착·경유 조건에서 엽니다. 새 경로 탐색 전 편집 파일을 저장하세요.</small>
+<div id="status19" role="status"></div></details>
 <div id="layoutPanel"><div class="row"><h2>승강장 및 배선</h2><small id="trackStatus"></small></div>
 <canvas id="trackCanvas" width="1440" height="360" style="height:auto;aspect-ratio:4"></canvas>
 <input id="trackAt" aria-label="RouteViewer 위치" type="range" min="0" step="25" value="250">
@@ -81,6 +105,7 @@ const materials=@@MATERIALS
 @@EXPORT
 const $=id=>document.getElementById(id)
 let current
+@@EDITJS
 $('line').add(new Option('자동 · 방향 고려',-1))
 for(const l of [...lines].sort((a,b)=>a.localeCompare(b,'ko')))$('line').add(new Option(l,lines.indexOf(l)))
 $('line').value=lines.indexOf('경부선')
@@ -192,10 +217,11 @@ function run(custom){
  const key=id=>{const v=$(id).value.trim();return groups.get(v)||groups.get(v+' · '+lines[id==='to'&&extraLines().length?extraLines().at(-1).value:$('line').value])}
  const a=key('from'),b=key('to')
  if(!a||!b)throw Error('목록에서 역과 노선을 선택하세요.')
- current=custom?.pattern?custom:$('pattern').value?serviceRoute($('pattern').value,a.name==='수원'):route(a,b,itinerary())
+ current=custom?.seq?custom:$('pattern').value?serviceRoute($('pattern').value,a.name==='수원'):route(a,b,itinerary())
  current.trainLength=current.pattern?+$('trainLength').value:''
  $('serviceHint').textContent=current.pattern?((current.pattern.up?'상행 · ':'하행 · ')+current.pattern.name+' · OSM '+current.pattern.id+(current.pattern.via?' · 진입선 변경됨':'')+' · 경로 찾기로 초기화'):'지도상 권장 방향과 분기각을 고려합니다.'
  const r=current
+ resetEditor(r)
  $('audit').replaceChildren()
  if(r.audit){
  const u=r.audit
@@ -209,7 +235,7 @@ function run(custom){
  }
  }
  refreshTracks(true)
- $('title').textContent=a.name+' → '+b.name+(current.pattern?' · '+$('pattern').selectedOptions[0].textContent:'')
+ $('title').textContent=r.list[0].name+' → '+r.list.at(-1).name+(current.pattern?' · '+$('pattern').selectedOptions[0].textContent:'')
  $('summary').innerHTML=['거리','터널','교량','주변 건물'].map((k,i)=>'<div><small>'+k+'</small><b>'+(i===3?r.buildings.length.toLocaleString()+'동':((i?r.path.filter(o=>o.w[1]===i).length*25:r.len)/1000).toFixed(1)+' km')+'</b></div>').join('')
  $('via').textContent='경유 선로  ·  '+[...new Set(r.path.map(o=>lines[o.w[0]]))].join(' / ')
  $('stops').replaceChildren()

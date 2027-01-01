@@ -34,14 +34,16 @@ if (groups.has("청량리 · 경원선") && !groups.has("청량리 · 중앙선"
   });
 // Dijkstra over directed edges and the number of ordered lines already entered.
 // Arrivals from opposite directions at a switch must not share a best cost.
-function search(start, end, prefer, visit) {
+function search(start, end, prefer, visit, pins = []) {
   const ordered = Array.isArray(prefer) ? prefer : [];
   const q = [],
     cost = new Map(),
     base = points.length;
   function push(node) {
     const key =
-      (node.stage * base + node.id) * (base + 1) + (node.prev?.id ?? base);
+      ((node.pin * (ordered.length + 1) + node.stage) * base + node.id) *
+        (base + 1) +
+      (node.prev?.id ?? base);
     if ((cost.get(key) ?? Infinity) <= node.c) return;
     cost.set(key, node.c);
     node.key = key;
@@ -52,7 +54,7 @@ function search(start, end, prefer, visit) {
     }
     q[i] = node;
   }
-  for (const id of start.ids) push({ id, stage: 0, c: 0 });
+  for (const id of start.ids) push({ id, stage: 0, pin: 0, c: 0 });
   while (q.length) {
     let cur = q[0];
     const last = q.pop();
@@ -73,7 +75,11 @@ function search(start, end, prefer, visit) {
       cur.distance = prev ? prev.distance + cur.d : 0;
       visit(id, cur.distance);
     }
-    if (end.ids.has(id) && stage === ordered.length) {
+    if (
+      end.ids.has(id) &&
+      stage === ordered.length &&
+      cur.pin === pins.length
+    ) {
       const seq = [];
       while (cur.prev) {
         seq.push([points[cur.prev.id], points[cur.id], cur.w, cur.d, cur.dir]);
@@ -128,6 +134,8 @@ function search(start, end, prefer, visit) {
       push({
         id: v,
         stage: stage + Number(enter),
+        pin:
+          cur.pin + Number(pins[cur.pin]?.[0] === id && pins[cur.pin][1] === v),
         c: c + d * factor + penalty,
         prev: cur,
         theta: d ? theta : (cur.theta ?? 0),
@@ -140,8 +148,8 @@ function search(start, end, prefer, visit) {
   return [];
 }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-function route(start, end, prefer, fixed) {
-  const seq = fixed ?? search(start, end, prefer);
+function route(start, end, prefer, fixed, pins = []) {
+  const seq = fixed ?? search(start, end, prefer, null, pins);
   if (!seq.length)
     throw Error(
       "연결된 선로를 찾지 못했습니다. 다른 역이나 같은 역의 다른 노선을 선택하세요.",
@@ -247,6 +255,10 @@ function route(start, end, prefer, fixed) {
       r,
       Array.isArray(prefer) ? prefer : prefer < 0 ? [] : [prefer],
     );
+  if (!fixed) {
+    r.pins = pins;
+    r.request = { start, end, prefer };
+  }
   return r;
 }
 // Approximate the diameter of each named connected component with two tree traversals.

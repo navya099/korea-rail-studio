@@ -308,6 +308,7 @@ function routeGeometry(r, opt) {
     oldYaw += da;
     return row;
   });
+  if (r.edits?.length) applyAlignment(rows, r.edits, east, north, tangent);
   const limits = rows.map((v, i) =>
     !opt.cant ||
     junction[i] ||
@@ -333,11 +334,13 @@ function routeGeometry(r, opt) {
       Math.abs(k(p) - k(rows[i - 1])),
       Math.abs(k(p) - k(rows[i + 1])),
     );
-    p.kind = !p.radius
-      ? "straight"
-      : change > Math.max(0.000025, Math.abs(k(p)) * 0.09)
-        ? "transition"
-        : "circular";
+    p.kind = p.spiral
+      ? "transition"
+      : !p.radius
+        ? "straight"
+        : change > Math.max(0.000025, Math.abs(k(p)) * 0.09)
+          ? "transition"
+          : "circular";
     p.cant =
       Math.sign(bank[i]) === Math.sign(p.radius)
         ? Math.round(Math.abs(bank[i]))
@@ -452,7 +455,7 @@ function showGeometry(r) {
       g.stroke();
     }
     trace("#b7c8d0", (p) => y(p.dem), 2);
-    if (row.height != null && $("slope").checked)
+    if (row.height != null && ($("slope").checked || r.edits?.length))
       trace("#59e7bf", (p) => y(p.height), 4);
     trace("#ffc56f", (p) => 291 - signed(p) * 0.31, 3);
     for (let k = 0; k <= 5; k++) {
@@ -467,17 +470,21 @@ function showGeometry(r) {
     g.textAlign = "left";
     g.fillStyle = "#fff";
     g.fillRect(x(i), 16, 2, 321);
+    renderEditor(r, i, rows);
     const grade =
-      row.source === "unanchored"
-        ? "지상 기준점 없음 · 평탄"
-        : row.source === "flat"
-          ? "평탄 설정"
-          : "추정 " +
-            row.height.toFixed(1) +
-            " m · " +
-            row.pitch.toFixed(1) +
-            "‰";
+      row.source === "manual"
+        ? "입력 " + row.pitch + "‰"
+        : row.source === "unanchored"
+          ? "지상 기준점 없음 · 평탄"
+          : row.source === "flat"
+            ? "평탄 설정"
+            : "추정 " +
+              row.height.toFixed(1) +
+              " m · " +
+              row.pitch.toFixed(1) +
+              "‰";
     $("geometryReadout").textContent =
+      (row.edited ? "편집 · " : "") +
       "RouteViewer " +
       (row.s + 250) +
       " m  ·  " +
