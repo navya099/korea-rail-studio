@@ -120,7 +120,7 @@ function applyAlignment(rows, edits, east, north, tangent) {
   }
 }
 // No styles, descriptions, images, links or remote overlays are evaluated.
-function parseReference(bytes, kmz) {
+function parseReference(bytes, kmz, asSource = false) {
   let data = bytes;
   if (kmz) {
     const files = fflate.unzipSync(bytes, {
@@ -140,7 +140,8 @@ function parseReference(bytes, kmz) {
   const doc = new DOMParser().parseFromString(text, "application/xml");
   if (doc.getElementsByTagNameNS("*", "parsererror").length)
     throw Error("KML 문법을 확인하세요.");
-  const segments = [],
+  const paths = [],
+    segments = [],
     folders = new Set();
   let lines = 0,
     places = 0,
@@ -171,6 +172,24 @@ function parseReference(bytes, kmz) {
         coords.some(([x, y]) => !(Math.abs(x) <= 180 && Math.abs(y) <= 90))
       )
         continue;
+      if (asSource) {
+        if (tag !== "LineString") continue;
+        const rok = parts.indexOf("ROK");
+        if (parts.includes("ASIA") && rok < 0) continue;
+        if (
+          rok >= 0 &&
+          (!["영업", "미래"].includes(parts[rok + 1]) ||
+            !["국철", "도시철도"].includes(parts[rok + 2]))
+        )
+          continue;
+        const planned = parts.some((v) => /미래|계획|예정|공사중/.test(v));
+        paths.push([
+          planned ? 3 : 0,
+          [...parts.slice(rok >= 0 ? rok + 3 : 0), name].join("/"),
+          coords,
+        ]);
+        continue;
+      }
       total += coords.length;
       if (total > 400000) throw Error("좌표 40만 개를 초과했습니다.");
       folders.add(folder);
@@ -190,6 +209,7 @@ function parseReference(bytes, kmz) {
       }
     }
   }
+  if (asSource) return { paths };
   if (!segments.length) throw Error("유효한 LineString 또는 Point가 없습니다.");
   return { segments, folders, lines, places };
 }
@@ -274,7 +294,7 @@ function renderEditor(r, i, rows) {
     stroke([700 + 140 * j, 0], [700 + 140 * j, c.height], "#27485b", 2);
   stroke([0, mid], [1400, mid], "#315769", 2);
   const pick = r.fused20?.[i];
-  $("info20").textContent = pack20
+  $("info20").textContent = pack20.length
     ? "현재 참조 " +
       (refNames20[pick?.kind] ?? "OSM") +
       " · 횡방향 목표 " +

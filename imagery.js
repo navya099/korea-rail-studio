@@ -155,6 +155,10 @@ const imagery24 = (() => {
     frameId,
     timer;
   // This memory-only LRU belongs to the viewer. No raster is passed to generate().
+  const disk =
+    location.hostname === "127.0.0.1" &&
+    /^\/[A-Z2-7]{26}\/$/.test(location.pathname);
+  if (disk) setInterval(() => fetch("alive").catch(() => {}), 60000);
   const cache = new Map(),
     local = new Map();
   let segment,
@@ -280,8 +284,9 @@ const imagery24 = (() => {
     }
     checks.forEach((box, i) => {
       box.parentNode.hidden = i === 5 && !overlay19.length;
+      const missing = i >= 1 && i <= 4 && !pack20.length;
       box.parentNode.lastChild.textContent =
-        layers[i][0] + " " + segments[i].length;
+        layers[i][0] + " " + (missing ? "미로드" : segments[i].length);
       box.parentNode.title = "화면 범위에 걸친 선분 수";
     });
   }
@@ -392,6 +397,9 @@ const imagery24 = (() => {
           : "");
       return;
     }
+    let saved = 0,
+      hits = 0,
+      transient = 0;
     let count = 0,
       failed = 0;
     for (const [key, t] of visible) {
@@ -403,6 +411,9 @@ const imagery24 = (() => {
         g.drawImage(value.img, x, y, 256.5, 256.5);
         g.globalAlpha = 1;
         count++;
+        if (value.state === "saved") saved++;
+        else if (value.state === "hit") hits++;
+        else transient++;
       } else {
         if (value?.failed) failed++;
         g.strokeStyle = "#294356";
@@ -426,6 +437,14 @@ const imagery24 = (() => {
               "장 " +
               (base.value === "local" ? "파일 없음" : "수신 실패")
             : "");
+    if (disk && ["Base", "Satellite"].includes(base.value))
+      status.textContent +=
+        "　·　디스크 " +
+        hits +
+        "장 / 새 저장 " +
+        saved +
+        "장" +
+        (transient ? " / 미저장 " + transient + "장" : "");
   }
   function pump() {
     if (!modal.open || active >= 3 || scheduled) return;
@@ -446,12 +465,15 @@ const imagery24 = (() => {
     active++;
     const img = new Image();
     img.referrerPolicy = "no-referrer";
-    const file = offline && local.get(t.id),
+    let file = offline && local.get(t.id),
       url = file ? URL.createObjectURL(file) : null;
-    const timeout = setTimeout(() => {
-      img.src = "";
-      finish(false);
-    }, 15000);
+    const timeout = setTimeout(
+      () => {
+        img.src = "";
+        finish(false);
+      },
+      disk ? 30000 : 15000,
+    );
     function finish(ok) {
       if (!item.loading) return;
       clearTimeout(timeout);
@@ -471,7 +493,22 @@ const imagery24 = (() => {
       return;
     }
     if (!offline) last = Date.now();
-    img.src = url || tile24(t.mode, t.z, t.x, t.y);
+    const direct = () => {
+      if (item.loading) img.src = tile24(t.mode, t.z, t.x, t.y);
+    };
+    if (offline) img.src = url;
+    else if (!disk) direct();
+    else
+      fetch("tiles/" + key)
+        .then(async (res) => {
+          if (!res.ok) throw Error();
+          const blob = await res.blob();
+          if (!item.loading) return;
+          item.state = res.headers.get("X-Tile-Cache");
+          url = URL.createObjectURL(blob);
+          img.src = url;
+        })
+        .catch(direct);
     pump();
   }
   function redraw() {

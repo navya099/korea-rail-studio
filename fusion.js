@@ -7,19 +7,13 @@ const refNames20 = [
   "국가기본도 중심선",
 ];
 const colors20 = ["#ffb453", "#63c7ff", "#eb91fa", "#fb7863", "#bb9ddb"];
-const pack20 = "@@REF20";
+let pack20 = [];
 let index20;
 function refs20(p, radius = 1) {
   if (!index20) {
     index20 = new Map();
-    if (pack20) {
-      const rows = JSON.parse(
-        fflate.strFromU8(
-          fflate.gunzipSync(
-            Uint8Array.from(atob(pack20), (v) => v.charCodeAt(0)),
-          ),
-        ),
-      );
+    if (pack20.length) {
+      const rows = pack20;
       for (const [kind, name, pts] of rows) {
         let a;
         for (let i = 0; i < pts.length; i += 2) {

@@ -1,4 +1,5 @@
-"""End-to-end smoke test with a locally generated reference pack."""
+"""End-to-end smoke test with three user-selected source files."""
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -10,7 +11,12 @@ with sync_playwright() as pw:
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.set_content(Path('Rail.html').read_text())
     page.click('#editor summary')
-    assert page.evaluate('!!pack20')
+    assert page.evaluate('pack20.length===0')
+    assert len(sys.argv)==4, "KMZ, VWorld ZIP, NGII ZIP required"
+    for i,name in enumerate(sys.argv[1:]):
+        page.set_input_files('#inputRef'+str(i),name)
+        page.wait_for_function("i=>!['미로드','읽는 중…'].includes(document.querySelector('#refStatus'+i).textContent)",arg=i)
+        assert page.evaluate("i=>pack20.some(([k])=>[0,1,2][i]===k)",i),page.inner_text('#refStatus'+str(i))
     page.click('#busan')
     page.evaluate('jump19(322825)')
     print(page.inner_text('#info20'))
