@@ -39,6 +39,82 @@ function railNetwork() {
   return (railDB = { simulation21, nodes, rows, source, degree });
 }
 const cm = (x) => Math.round(x * 100) / 100;
+// A sparsely mapped tunnel may put the second track through the running
+// line and back. Interpolate only between same-side double-track anchors.
+// Do not infer a side through switches, missing links or a change of way.
+function tunnelPairs23(blocks) {
+  const fixes = [];
+  let run = [];
+  function flush() {
+    for (let i = 0; i < run.length;) {
+      const a = run[i].x;
+      if (Math.abs(a) < 4 || Math.abs(a) > 7 || Math.abs(run[i].y) >= 4) {
+        i++;
+        continue;
+      }
+      let j = i;
+      while (j < run.length && Math.sign(a) * run[j].y < 4) j++;
+      if (j >= run.length) break;
+      const b = run[j].y,
+        start = run[i].s,
+        end = run[j].end;
+      const slice = run.slice(i, j + 1);
+      if (
+        Math.abs(b) <= 7 &&
+        end - start <= 4000 &&
+        slice.some((p) => Math.abs(p.y) < 3.2) &&
+        slice.every(
+          (p) =>
+            Math.abs(p.y - p.x) <= 0.04 * (p.end - p.s) + 0.02 &&
+            Math.abs(p.y) < 7,
+        )
+      ) {
+        const interpolate = (s) =>
+          cm(a + ((b - a) * (s - start)) / (end - start));
+        for (const p of slice) {
+          fixes.push([
+            p.s,
+            p.end,
+            p.row[0],
+            p.x,
+            p.y,
+            interpolate(p.s),
+            interpolate(p.end),
+          ]);
+          p.x = interpolate(p.s);
+          p.y = interpolate(p.end);
+        }
+      }
+      i = j + 1;
+    }
+    run = [];
+  }
+  for (const block of blocks) {
+    const p = block.parts[0],
+      prev = run.at(-1);
+    if (
+      block.joins.length ||
+      block.parts.length !== 1 ||
+      p.row[1] !== 1 ||
+      p.extension
+    ) {
+      flush();
+      continue;
+    }
+    if (
+      prev &&
+      (prev.chain !== p.chain ||
+        prev.row[0] !== p.row[0] ||
+        Math.abs(prev.end - p.s) > 0.05 ||
+        Math.abs(prev.y - p.x) > 0.05)
+    )
+      flush();
+    run.push(p);
+  }
+  flush();
+  return fixes;
+}
+
 function buildLayout(r, width, service = true) {
   const { nodes, rows, source, degree } = railNetwork();
   const axis = new Map(),
@@ -275,6 +351,7 @@ function buildLayout(r, width, service = true) {
       }
     }
   }
+  const fixes23 = tunnelPairs23(blocks);
   refineParallel(blocks, r.list);
   const turnouts = mapTurnouts(blocks, starts, ends, axis, degree);
   let active = new Map(),
@@ -334,7 +411,15 @@ function buildLayout(r, width, service = true) {
       right,
     };
   });
-  return { crossings21, blocks, max, stations, turnouts, junctions: seen.size };
+  return {
+    fixes23,
+    crossings21,
+    blocks,
+    max,
+    stations,
+    turnouts,
+    junctions: seen.size,
+  };
 }
 function adjacent(x, y, z, end, slab) {
   const panel = (l, r, h, H) => [
@@ -460,6 +545,13 @@ function emitLayout(layout, opt, add, object, place, write, r) {
   const report = [
     "route_m,chain,rail_index,osm_way,service,start_x_m,end_x_m,length_m,extrapolated",
   ];
+  write(
+    "tunnel-pairs.csv",
+    [
+      "viewer_start_m,viewer_end_m,way,old_x,old_end_x,estimated_x,estimated_end_x",
+      ...layout.fixes23.map((r) => r.join(",")),
+    ].join("\r\n"),
+  );
   write("turnouts.csv", turnoutReport(layout.turnouts));
   write(
     "Railway/Object/" + opt.code + "/foundation.csv",

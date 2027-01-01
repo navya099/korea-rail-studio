@@ -154,6 +154,9 @@ function landscape(
   const roadReport = [
     "route_m,start_lon,start_lat,end_lon,end_lat,width_m,bridge,crossing_nodes,lamps,cars",
   ];
+  const clearance = [
+    "viewer_m,road_start_lon,road_start_lat,old_underside_m,new_underside_m,required_m",
+  ];
   const marked = new Set();
   const crossings = opt.roads && !opt.lite ? cityLayers().crossings : null;
   const info = [
@@ -236,7 +239,30 @@ function landscape(
     const nx = (d - b) / length,
       nz = (a - c) / length,
       t = Math.abs(w) / 2;
-    const h = -opt.sections22[i].depth + (water ? 0.19 : bridge ? 8.7 : 0.29);
+    const oldH =
+      -opt.sections22[i].depth + (water ? 0.19 : bridge ? 8.7 : 0.29);
+    // Road and rail can both be bridges. Reference the overpass to the
+    // running rail, so deeper terrain cannot pull the deck through the wire.
+    const over = bridge && !water;
+    const reach = Math.max(Math.abs(b), Math.abs(d)) + t + 1;
+    const envelope = 4 + (reach * reach) / 200;
+    const across =
+      Math.min(a, c) - t <= (limits?.right ?? 4) + envelope &&
+      Math.max(a, c) + t >= (limits?.left ?? 0) - envelope;
+    const required = 7 + 0.025 * reach;
+    const h = over ? Math.max(8.2, across ? required + 0.75 : 0) : oldH;
+    if (over && across)
+      clearance.push(
+        [
+          o.s + offset,
+          x / 1e5,
+          y / 1e5,
+          cm(oldH - 0.72),
+          cm(h - 0.72),
+          cm(required),
+        ].join(","),
+      );
+
     function point(m, n, f, p, q = 0) {
       return [m + nx * f - nz * p, h + q, n + nz * f + nx * p];
     }
@@ -268,10 +294,19 @@ function landscape(
         if (length < 12) break;
         const [px, , pz] = point(a, b, 0, m0);
         if (
-          px < (limits?.left || 0) - 10 ||
-          px > (limits ? limits.right + 10 : opt.dual ? 14 : 10)
+          px < (limits?.left || 0) - 10 - (pz * pz) / 200 ||
+          px >
+            (limits ? limits.right + 10 : opt.dual ? 14 : 10) + (pz * pz) / 200
         )
-          m += box(px - 1, h - 8.9, pz - 1, 2, 8.88, 2, grey);
+          m += box(
+            px - 1,
+            -opt.sections22[i].depth - 0.2,
+            pz - 1,
+            2,
+            h + opt.sections22[i].depth + 0.18,
+            2,
+            grey,
+          );
       }
       m += face(
         strip(-t, t, -0.65).map((v) => v.map(round)),
@@ -583,6 +618,7 @@ function landscape(
       );
     info.push(report.join(","));
   }
+  if (opt.roads) write("road-clearance.csv", clearance.join("\r\n"));
   if (opt.roads) write("streets.csv", roadReport.join("\r\n"));
   return info;
 }

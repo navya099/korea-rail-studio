@@ -270,7 +270,8 @@ function restore21(rows, E, N, tangent) {
     const lo = Math.max(i - 3, 0),
       hi = Math.min(end + 4, n),
       span = hi - lo;
-    const data = original.slice(lo, hi);
+    // Adjacent fitting windows can overlap. Preserve the corrected turn sum.
+    const data = turns.slice(lo, hi);
     const target = data.map((t, j) => {
       const f = fits[lo + j];
       return f &&
@@ -327,6 +328,8 @@ function restore21(rows, E, N, tangent) {
     y = 0,
     yaw = rows[0].yaw;
   rows.forEach((p, i) => {
+    p.x23 = x;
+    p.y23 = y;
     p.yaw = yaw;
     p.error = Math.hypot(x - E[i], y - N[i]);
     p.cross =
@@ -340,6 +343,101 @@ function restore21(rows, E, N, tangent) {
     y += b;
     yaw += c;
   });
+}
+
+// Global least squares on the actual 25 m block commands. State is east,
+// north and 25 * heading correction. The scalar control is 25 * change in
+// block turn. Eliminate controls backwards, then replay rounded radii.
+// No teleporting or resetting accumulated position at the control points.
+function fit23(rows, E, N, tangent, stations, junction) {
+  const n = rows.length;
+  if (n < 10) return;
+  const gains = new Float64Array(4 * n);
+  for (let iteration = 0; iteration < 3; iteration++) {
+    let xx = 0,
+      xy = 0,
+      yy = 0,
+      xh = 0,
+      yh = 0,
+      hh = 0,
+      vx = 0,
+      vy = 0,
+      vh = 0;
+    for (let i = n - 1; i >= 0; i--) {
+      const p = rows[i],
+        run = horizontalRun(p.pitch);
+      const turn = p.radius ? run / p.radius : 0;
+      const mid = p.yaw + turn / 2;
+      const a = (Math.cos(mid) * run) / 25,
+        b = (-Math.sin(mid) * run) / 25;
+      // Linearized motion x' = x + a*(heading + control/2), likewise y.
+      const dx = xx * a + xy * b,
+        dy = xy * a + yy * b;
+      const cx = xh + dx / 2,
+        cy = yh + dy / 2,
+        ch = hh + (xh * a + yh * b) / 2;
+      const c = a * cx + b * cy + ch,
+        v = vx * a + vy * b;
+      const reg = p.radius ? 90 : 1e10;
+      const inv = 1 / (reg + ch + (cx * a + cy * b) / 2);
+      const k = 4 * i;
+      gains[k] = cx * inv;
+      gains[k + 1] = cy * inv;
+      gains[k + 2] = c * inv;
+      gains[k + 3] = (vh + v / 2) * inv;
+      const w =
+        (stations[i] || junction[i] ? 3 : 1) *
+        (iteration && Math.abs(p.cross) > 1.2 ? 15 : 1);
+      hh += a * (2 * xh + dx) + b * (2 * yh + dy) - c * c * inv;
+      xh += dx - cx * c * inv;
+      yh += dy - cy * c * inv;
+      xx += w - cx * cx * inv;
+      xy -= cx * cy * inv;
+      yy += w - cy * cy * inv;
+      vh += v - c * gains[k + 3];
+      vx += w * (p.x23 - E[i]) - cx * gains[k + 3];
+      vy += w * (p.y23 - N[i]) - cy * gains[k + 3];
+    }
+    let x = 0,
+      y = 0,
+      yaw = rows[0].yaw,
+      loss = 0,
+      old = 0;
+    const next = [];
+    for (let i = 0; i < n; i++) {
+      const p = rows[i],
+        k = i * 4,
+        run = horizontalRun(p.pitch);
+      const adjust =
+        -(
+          gains[k] * (x - p.x23) +
+          gains[k + 1] * (y - p.y23) +
+          gains[k + 2] * 25 * (yaw - p.yaw) +
+          gains[k + 3]
+        ) / 25;
+      const t = clamp(
+        (p.radius ? run / p.radius : 0) + adjust,
+        -run / 100,
+        run / 100,
+      );
+      const radius =
+        Math.abs(t) < (p.radius ? 1e-7 : 0.00015)
+          ? 0
+          : Math.round((100 * run) / t) / 100;
+      const error = Math.hypot(x - E[i], y - N[i]);
+      const cross =
+        (x - E[i]) * Math.cos(tangent[i]) - (y - N[i]) * Math.sin(tangent[i]);
+      next.push({ x23: x, y23: y, yaw, radius, error, cross });
+      loss += error ** 2 + 5 * Math.max(0, error - 1.2) ** 2;
+      old += p.error ** 2 + 5 * Math.max(0, p.error - 1.2) ** 2;
+      const [u, v, d] = integrateBlock(yaw, radius, p.pitch);
+      x += u;
+      y += v;
+      yaw += d;
+    }
+    if (!(loss < old)) break;
+    rows.forEach((p, i) => Object.assign(p, next[i]));
+  }
 }
 
 function routeGeometry(r, opt) {
@@ -509,6 +607,7 @@ function routeGeometry(r, opt) {
     return row;
   });
   restore21(rows, east, north, tangent);
+  fit23(rows, east, north, tangent, stations, junction);
   if (r.edits?.length) applyAlignment(rows, r.edits, east, north, tangent);
   const limits = rows.map((v, i) =>
     !opt.cant ||
