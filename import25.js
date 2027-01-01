@@ -191,6 +191,7 @@ async function read25(files, slot) {
       index20 = null;
       clear.disabled = !rows.length;
       if (current) {
+        delete current.trace25;
         delete current.matches20;
         delete current.fused20;
         showGeometry(current);

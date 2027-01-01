@@ -126,6 +126,7 @@ const imagery24 = (() => {
     ["KMZ 계획", "#ff7878", 2],
     ["내 KMZ", "#b7fc63", 2.4],
     ["주행선", "#36f5c3", 3],
+    ["영상 목표", "#ff8b24", 2],
   ];
   const checks = layers.map(([name, color], k) => {
     const label = document.createElement("label"),
@@ -169,9 +170,156 @@ const imagery24 = (() => {
   const at = (x, y) => lonlat24([origin[0] + x, origin[1] + y], +zoom.value);
   const screen = (p) => world24(p, +zoom.value).map((v, j) => v - origin[j]);
   const setText = (id, s) => ($(id).textContent = s);
+  let controller, preview, lastTrace, lastApplied, lastMatches, lastRules;
+  const result25 = (s) => setText("result25", s);
+  function reset25() {
+    preview = null;
+    $("apply25").disabled = true;
+    $("report25").disabled = !route?.trace25;
+    $("undo25").disabled = !route?.trace25;
+    result25(
+      route?.trace25?.report.applied
+        ? "영상 후보 RMS " +
+            route.trace25.report.image_rms_before.toFixed(3) +
+            " → " +
+            route.trace25.report.image_rms_after.toFixed(3) +
+            " m"
+        : route?.trace25
+          ? "보정 미적용 · 편집 또는 안전 제한"
+          : "Z18·19 위성 또는 내 XYZ · 25 m 간격",
+    );
+  }
+  $("report25").onclick = () => {
+    const data = preview ?? route.trace25;
+    if (!data) return;
+    save19(
+      "trace25.json",
+      JSON.stringify(
+        {
+          from: route.list[0].name,
+          to: route.list.at(-1).name,
+          report: data.report,
+          observations: data.hits.flatMap((e, i) =>
+            e
+              ? [
+                  {
+                    distance_m: i * 25,
+                    image_right_m: e.d,
+                    prior_m: e.prior,
+                    target_right_m: data.offsets[i] || null,
+                    strength: e.strength,
+                  },
+                ]
+              : [],
+          ),
+        },
+        null,
+        2,
+      ),
+    );
+  };
+  $("undo25").onclick = () => {
+    delete route.trace25;
+    reset25();
+    showGeometry(route);
+  };
+  $("apply25").onclick = () => {
+    if (!preview) return;
+    route.trace25 = preview;
+    showGeometry(route);
+    reset25();
+    redraw();
+  };
+  $("run25").onclick = async () => {
+    if (controller) {
+      controller.abort();
+      return;
+    }
+    const offline = base.value === "local",
+      z = +zoom.value;
+    if ((!offline && base.value !== "Satellite") || z < 18)
+      return result25("브이월드 위성 또는 내 XYZ에서 Z18·19 선택");
+    if (offline && !local.size) return result25("위성 XYZ 폴더를 열어 주세요");
+    if (route.edits?.length)
+      return result25("수동 편집 적용 중 · 자동 보정 중지");
+    const range = $("scope25").value === "all" ? route.path.length : 40;
+    const lo = Math.max(0, idx - range),
+      hi = Math.min(route.path.length - 1, idx + range);
+    controller = new AbortController();
+    const signal = controller.signal;
+    reset25();
+    $("run25").textContent = "중지";
+    $("undo25").disabled = true;
+    for (const id of ["base24", "files24", "scope25"]) $(id).disabled = true;
+    let lastRequest = 0;
+    async function load(id, signal) {
+      if (offline) return local.get(id);
+      const delay = lastRequest + 160 - Date.now();
+      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      signal.throwIfAborted();
+      lastRequest = Date.now();
+      const response = await fetch(
+        disk
+          ? "tiles/Satellite/" + id
+          : tile24("Satellite", ...id.split("/").map(Number)),
+        {
+          signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
+          referrerPolicy: "no-referrer",
+        },
+      );
+      if (!response.ok) throw Error();
+      return response.blob();
+    }
+    load.local = offline;
+    try {
+      const data = await trace25(route, lo, hi, z, load, signal, (a, b) =>
+        result25("Z" + z + " 분석 " + a + " / " + b),
+      );
+      signal.throwIfAborted();
+      const q = data.report;
+      q.source = offline ? "XYZ" : "VWorld";
+      preview = data;
+      $("report25").disabled = false;
+      $("apply25").disabled = !q.accepted;
+      result25(
+        "분석 " +
+          q.read +
+          " · 보호 " +
+          q.protected +
+          " · 누락 " +
+          q.missing +
+          " · 후보 " +
+          q.accepted +
+          "점",
+      );
+    } catch (e) {
+      result25(signal.aborted ? "중지됨 · 기존 선형 유지" : e.message);
+    } finally {
+      controller = null;
+      $("run25").textContent = "자동 추적";
+      $("undo25").disabled = !route.trace25;
+      for (const id of ["base24", "files24", "scope25"]) $(id).disabled = false;
+      redraw();
+    }
+  };
+
   function sync(r, i) {
-    if (route !== r) {
-      route = r;
+    const changed = route !== r;
+    route = r;
+    if (
+      changed ||
+      lastTrace !== r.trace25 ||
+      lastApplied !== r.trace25?.report.applied ||
+      lastMatches !== r.matches20 ||
+      lastRules !== r.sourceRules
+    ) {
+      lastTrace = r.trace25;
+      lastApplied = r.trace25?.report.applied;
+      lastMatches = r.matches20;
+      lastRules = r.sourceRules;
+      reset25();
+    }
+    if (changed) {
       osmIndex = null;
       $("open24").disabled = false;
       $("station24").replaceChildren(new Option("역으로 이동", ""));
@@ -282,8 +430,21 @@ const imagery24 = (() => {
       const e = { a: route.path[i - 1].p, b: route.path[i].p };
       if (include(e)) segments[6].push(e);
     }
+    const trace = preview ?? route.trace25;
+    if (trace)
+      trace.offsets.forEach((d, i) => {
+        if (!d) return;
+        const a = route.path[i].p;
+        if (!include({ a, b: a })) return;
+        const point = strip25(route.path[i], +zoom.value);
+        segments[7].push({
+          a: lonlat24(point(-11, d), +zoom.value),
+          b: lonlat24(point(11, d), +zoom.value),
+        });
+      });
     checks.forEach((box, i) => {
-      box.parentNode.hidden = i === 5 && !overlay19.length;
+      box.parentNode.hidden =
+        (i === 5 && !overlay19.length) || (i === 7 && !trace);
       const missing = i >= 1 && i <= 4 && !pack20.length;
       box.parentNode.lastChild.textContent =
         layers[i][0] + " " + (missing ? "미로드" : segments[i].length);
@@ -636,6 +797,7 @@ const imagery24 = (() => {
   };
   $("close24").onclick = () => modal.close();
   modal.onclose = () => {
+    controller?.abort();
     visible.clear();
     drag = null;
     clearTimeout(timer);
@@ -706,6 +868,7 @@ const imagery24 = (() => {
   };
   $("files24").onclick = () => $("folder24").click();
   $("folder24").onchange = (e) => {
+    reset25();
     local.clear();
     for (const f of e.target.files) {
       const m = f.webkitRelativePath.match(

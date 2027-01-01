@@ -349,7 +349,7 @@ function restore21(rows, E, N, tangent) {
 // north and 25 * heading correction. The scalar control is 25 * change in
 // block turn. Eliminate controls backwards, then replay rounded radii.
 // No teleporting or resetting accumulated position at the control points.
-function fit23(rows, E, N, tangent, stations, junction) {
+function fit23(rows, E, N, tangent, stations, junction, active) {
   const n = rows.length;
   if (n < 10) return;
   const gains = new Float64Array(4 * n);
@@ -378,16 +378,25 @@ function fit23(rows, E, N, tangent, stations, junction) {
         ch = hh + (xh * a + yh * b) / 2;
       const c = a * cx + b * cy + ch,
         v = vx * a + vy * b;
-      const reg = p.radius ? 90 : 1e10;
+      const reg = active
+        ? active[i] || active[i + 1]
+          ? 18
+          : 1e7
+        : p.radius
+          ? 90
+          : 1e10;
       const inv = 1 / (reg + ch + (cx * a + cy * b) / 2);
       const k = 4 * i;
       gains[k] = cx * inv;
       gains[k + 1] = cy * inv;
       gains[k + 2] = c * inv;
       gains[k + 3] = (vh + v / 2) * inv;
-      const w =
-        (stations[i] || junction[i] ? 3 : 1) *
-        (iteration && Math.abs(p.cross) > 1.2 ? 15 : 1);
+      const w = active
+        ? active[i]
+          ? 1
+          : 100
+        : (stations[i] || junction[i] ? 3 : 1) *
+          (iteration && Math.abs(p.cross) > 1.2 ? 15 : 1);
       hh += a * (2 * xh + dx) + b * (2 * yh + dy) - c * c * inv;
       xh += dx - cx * c * inv;
       yh += dy - cy * c * inv;
@@ -497,7 +506,7 @@ function routeGeometry(r, opt) {
   // Collapse nearly uniform signed curvature to a common radius. Preserve
   // total heading across each group. Leave the entry and exit ramps free.
   const circular = new Float64Array(n);
-  for (let i = 0; i < n;) {
+  for (let i = 0; i < n; ) {
     const t = turns[i + 1];
     if (Math.abs(t) < 0.001) {
       i++;
@@ -608,6 +617,29 @@ function routeGeometry(r, opt) {
   });
   restore21(rows, east, north, tangent);
   fit23(rows, east, north, tangent, stations, junction);
+  r.block25 = path.map(
+    (o, i) =>
+      i < 3 ||
+      i >= n - 3 ||
+      o.w[1] === 1 ||
+      stations[i] ||
+      junction[i] ||
+      junction[i - 1] ||
+      junction[i + 1] ||
+      !!r.sourceRules?.some((rule) => rule.from <= i * 25 && i * 25 < rule.to),
+  );
+  if (r.trace25) {
+    for (const key of [
+      "image_rms_before",
+      "image_rms_after",
+      "target_rms_before",
+      "target_rms_after",
+    ])
+      delete r.trace25.report[key];
+    r.trace25.report.applied =
+      !r.edits?.length &&
+      apply25(rows, r, east, north, tangent, stations, junction);
+  }
   if (r.edits?.length) applyAlignment(rows, r.edits, east, north, tangent);
   const limits = rows.map((v, i) =>
     !opt.cant ||
