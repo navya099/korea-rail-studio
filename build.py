@@ -6,7 +6,7 @@ import json
 html=html.replace('@@MATERIALS',json.dumps({p.stem:base64.b64encode(p.read_bytes()).decode() for p in sorted(Path('assets').glob('*.jpg'))}))
 pack=Path('references20.gz')
 html=html.replace('@@FUSION',Path('fusion.js').read_text()).replace('@@REF20',base64.b64encode(pack.read_bytes()).decode() if pack.exists() else '')
-for key,path in [('EDITJS','alignment_editor.js'),('GEOMETRY','geometry.js'),('CIVIL','civil.js'),('FACILITIES','facilities.js'),('DRIVING','driving.js'),('PATTERN','service.js'),('WAYSIDEJS','wayside.js'),('DETAILS','details.js'),('SURFACES','surfaces.js'),('URBAN','urban.js'),('ARCHITECTURE','architecture.js'),('STATION','station.js'),('TURNOUT','turnout.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:
+for key,path in [('EDITJS','alignment_editor.js'),('GEOMETRY','geometry.js'),('EARTHWORKS','earthworks.js'),('CIVIL','civil.js'),('FACILITIES','facilities.js'),('DRIVING','driving.js'),('PATTERN','service.js'),('WAYSIDEJS','wayside.js'),('DETAILS','details.js'),('SURFACES','surfaces.js'),('URBAN','urban.js'),('ARCHITECTURE','architecture.js'),('STATION','station.js'),('TURNOUT','turnout.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:
  html=html.replace('@@'+key,Path(path).read_text())
 for k in ['fine','structures','roadside','height','corridor','alignment','platforms','halls','wayside','ground','city','services']:
  html=html.replace('@@'+k.upper(),base64.b64encode(Path(k+'.gz').read_bytes()).decode())

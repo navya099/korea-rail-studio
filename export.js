@@ -76,7 +76,7 @@ function generate(r, selected, opt) {
       const mesh = build();
       write(
         folder + key + ".csv",
-        /^(map[0-9]|urban_|rural_|cabinet|gantry|service|tension|cityBlock)/.test(
+        /^(bank22|map[0-9]|urban_|rural_|cabinet|gantry|service|tension|cityBlock)/.test(
           key,
         )
           ? batchBoxes(mesh)
@@ -344,6 +344,8 @@ function generate(r, selected, opt) {
   operationReport(r, selected, write);
   const layout = opt.layout;
   const geometry = routeGeometry(r, opt);
+  const sections = civilSections22(r, geometry, opt, urban, write);
+  opt.sections22 = sections;
   write("alignment-project.json", JSON.stringify(editProject(r), null, 2));
   write("alignment-input.csv", editCSV(r.edits ?? []));
   if (r.fused20)
@@ -395,8 +397,8 @@ function generate(r, selected, opt) {
   let lastRail = -1;
   if (opt.dual) add(0, ".RailStart 1;4;0;0");
   add(0, ".Ground 0");
-  if (opt.sky && !opt.lite) add(0, ".Fog 270;1350;194;211;222");
-  if (r.path[0].w[1] !== 2) add(0, ".Height 0.5");
+  if (opt.sky) add(0, ".Fog 310;1650;194;211;222");
+
   const driveProfile = [];
   let lastLimit = 0;
 
@@ -425,6 +427,8 @@ function generate(r, selected, opt) {
       r.list.some((t) => s >= offset + t.s - 170 && s < offset + t.s + 30);
     let type = o.w[1];
     const sample = geometry.rows[i];
+    const section = sections[clamp(i, 0, sections.length - 1)];
+    const nextSection = sections[clamp(i + 1, 0, sections.length - 1)];
     const { radius, pitch, speed, cant } = sample || {
       radius: 0,
       pitch: 0,
@@ -521,6 +525,10 @@ function generate(r, selected, opt) {
           +!!sec.exit,
           +!!sec.steel,
           sec.label || "",
+          type === 2 ? section.depth : 0,
+          type === 2 ? nextSection.depth : 0,
+          type === 2 ? +sec.pier : 0,
+          type === 1 ? +sec.refuge : 0,
         ].join("_");
         if (stationBox && !block) place(s, hall);
         else
@@ -528,7 +536,7 @@ function generate(r, selected, opt) {
             s,
             object(id, () =>
               type === 2
-                ? viaduct(l, h, sec.steel, opt.lite)
+                ? viaduct(l, h, sec, opt.lite, section.depth, nextSection.depth)
                 : stationBox
                   ? frameObject(l, h, true, false)
                   : bore(l, h, sec, opt.lite),
@@ -572,58 +580,38 @@ function generate(r, selected, opt) {
       }
     }
 
-    if (type === 0 && opt.scene && i >= 0 && i < r.path.length && !stopZone) {
-      const sample = frame(o).at;
-      const a = (vl) => sample(vl);
-      const left = Math.floor(block?.left || 0) - 8,
-        right = Math.ceil(block?.right || (opt.dual ? 4 : 0)) + 8;
-      const drop = Math.min(
-        4,
-        Math.floor(a(0) - Math.max(a(left - 28), a(right + 28))),
+    if (
+      s === 0 ||
+      section.depth !== sections[i - 1]?.depth ||
+      section.depth !== nextSection.depth
+    )
+      add(s, ".Height " + section.depth);
+    if (
+      !type &&
+      sample &&
+      opt.scene &&
+      !stopZone &&
+      (section.sides.some(Boolean) ||
+        (!nextSection.type && nextSection.sides.some(Boolean)) ||
+        nextSection.depth > 0.5)
+    ) {
+      const key = [
+        "bank22",
+        ...section.edges,
+        ...section.sides,
+        +section.city,
+        ...nextSection.edges,
+        ...nextSection.sides,
+        +nextSection.city,
+        nextSection.type,
+      ].join("_");
+      place(
+        s,
+        object(key, () => earthMesh22(section, nextSection)),
       );
-      if (drop >= 2 && !urban.has(i)) {
-        add(s, ".Height " + drop);
-        if (r.path[i + 1]?.w[1] !== 2) add(s + 25, ".Height 0.5");
-        place(
-          s,
-          object("fill" + [left, right, drop].join("_"), () => {
-            let m = face(
-              [
-                [left, -0.48, 0],
-                [right, -0.48, 0],
-                [right, -0.48, 25],
-                [left, -0.48, 25],
-              ],
-              "143,135,132",
-              "gravel_floor_02",
-              (right - left) / 1.65,
-              15,
-            );
-            for (const x of [left, right]) {
-              const toe = x + Math.sign(x) * drop * 1.7;
-              m += face(
-                [
-                  [x, -0.46, 0],
-                  [x, -0.46, 25],
-                  [toe, -drop - 0.2, 25],
-                  [toe, -drop - 0.2, 0],
-                ],
-                white,
-                "riprap",
-                6,
-                1,
-              );
-            }
-            return m;
-          }),
-        );
-      }
     }
-    if (type === 2) {
-      if (i > 0 && r.path[i - 1]?.w[1] !== 2 && r.path[i - 2]?.w[1] !== 2)
-        add(s - 25, ".Height 0.5");
-      add(s, ".Height 10");
-    } else if (r.path[i - 1]?.w[1] === 2) add(s, ".Height 0.5");
+    if (type === 1 && civil[i]?.entry) add(s, ".Brightness 95");
+    if (type === 1 && civil[i]?.exit) add(s + 25, ".Brightness 255");
     const rail = Number(
       opt.bed === "slab" || (opt.bed !== "gravel" && type === 1),
     );
@@ -1102,7 +1090,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.21 " +
+      " / Korea Rail Studio 0.22 " +
       (simulation21 ? "의성 복선 가정 (개통 미확인)" : "") +
       " / © OpenStreetMap contributors",
     ".Gauge 1435",

@@ -65,7 +65,7 @@ function verticalProfile(dem, types, stations, enabled) {
   const n = dem.length,
     zero = Array(n).fill(0);
   const weights = types.map((t) => (t ? 0 : 1));
-  if (!enabled || !weights.includes(1))
+  if (!enabled || !types.some((t) => t !== 1))
     return { pitch: zero, datum: enabled ? null : 0 };
   // Downweight terrain spikes from roofs, ravines and portal cuttings.
   let h = dem.slice();
@@ -85,7 +85,7 @@ function verticalProfile(dem, types, stations, enabled) {
         if (types[j] === 2) window.push(dem[j]);
       h[i] =
         window.sort((a, b) => a - b)[Math.floor(window.length * 0.3)] + 9.5;
-      weights[i] = 0.12;
+      weights[i] = 0.55;
     }
   const first = weights.findIndex((x) => x > 0),
     last = weights.findLastIndex((x) => x > 0);
@@ -94,33 +94,101 @@ function verticalProfile(dem, types, stations, enabled) {
       h[i] = h[i < first ? first : last];
       weights[i] = 0.08;
     }
-  const fit = fairSeries(h, weights, 18000);
+  // Solve for rail elevations. Split first and second differences from the
+  // data term so stations and vertical curves are constrained in the fit.
   const cap = stations.map((stop, i) =>
-    i === 0 || i === n - 1 ? 0 : stop ? 2 : 25,
+    i === 0 || i === n - 1 ? 0 : stop ? 1.5 : 25,
   );
-  const aim = dem.map((v, i) => 40 * (fit[Math.min(n - 1, i + 1)] - fit[i]));
-  let pitch = slew(aim, cap, 1.2);
-  // Recover lost height after grade limits over a distributed 500 m window.
-  for (let k = 0; k < 4; k++) {
-    let y = fit[0];
-    const residual = dem.map((v, i) => {
-      const e = fit[i] - y;
-      y += pitch[i] * 0.025;
-      return e;
-    });
-    pitch = slew(
-      pitch.map((p, i) => {
-        const a = Math.max(0, i - 12),
-          b = Math.min(n - 1, i + 12);
-        return p + (40 * (residual[b] - residual[a])) / (b - a);
-      }),
-      cap,
-      1.2,
-    );
+  const limit = 0.8,
+    rho = 350,
+    beta = 18000,
+    smooth = 48000;
+  const d = Float64Array.from(weights),
+    a = new Float64Array(n),
+    b = new Float64Array(n);
+  for (let i = 1; i < n; i++) {
+    d[i - 1] += rho;
+    d[i] += rho;
+    a[i] -= rho;
+    if (i < 2) continue;
+    const k = beta + smooth;
+    d[i - 2] += k;
+    d[i - 1] += 4 * k;
+    d[i] += k;
+    a[i] -= 2 * k;
+    a[i - 1] -= 2 * k;
+    b[i] += k;
   }
-  return { pitch: pitch.map((x) => Math.round(x * 10) / 10), datum: fit[0] };
+  // The banded factorization is invariant across all projections.
+  for (let i = 1; i < n; i++) {
+    if (i >= 2) {
+      b[i] /= d[i - 2];
+      a[i] -= b[i] * d[i - 2] * a[i - 1];
+      d[i] -= b[i] * b[i] * d[i - 2];
+    }
+    a[i] /= d[i - 1];
+    d[i] -= a[i] * a[i] * d[i - 1];
+  }
+  const q = new Float64Array(n),
+    u = q.slice(),
+    v = q.slice(),
+    z = q.slice(),
+    y = q.slice();
+  const seed = fairSeries(h, weights, smooth);
+  for (let i = 1; i < n; i++) q[i] = seed[i] - seed[i - 1];
+  for (let pass = 0; pass < 110; pass++) {
+    for (let i = 0; i < n; i++) y[i] = weights[i] * h[i];
+    for (let i = 1; i < n; i++) {
+      const f = rho * (q[i] - u[i]);
+      y[i] += f;
+      y[i - 1] -= f;
+      if (i >= 2) {
+        const g = beta * (z[i] - v[i]);
+        y[i] += g;
+        y[i - 1] -= 2 * g;
+        y[i - 2] += g;
+      }
+    }
+    for (let i = 1; i < n; i++)
+      y[i] -= a[i] * y[i - 1] + (i >= 2 ? b[i] * y[i - 2] : 0);
+    for (let i = n - 1; i >= 0; i--)
+      y[i] =
+        y[i] / d[i] -
+        (i + 1 < n ? a[i + 1] * y[i + 1] : 0) -
+        (i + 2 < n ? b[i + 2] * y[i + 2] : 0);
+    for (let i = 1; i < n; i++) {
+      const bound = cap[i - 1] / 40;
+      u[i] += y[i] - y[i - 1];
+      q[i] = clamp(u[i], -bound, bound);
+      u[i] -= q[i];
+      if (i >= 2) {
+        v[i] += y[i] - 2 * y[i - 1] + y[i - 2];
+        z[i] = clamp(v[i], -limit / 40, limit / 40);
+        v[i] -= z[i];
+      }
+    }
+  }
+  const aim = cap.map((_, i) => (i + 1 < n ? 40 * (y[i + 1] - y[i]) : 0));
+  const pitch = slew(aim, cap, limit);
+  let height = 0,
+    offset = 0,
+    sum = 0,
+    carry = 0;
+  for (let i = 0; i < n; i++) {
+    sum += weights[i];
+    offset += (y[i] - height) * weights[i];
+    const prev = i ? pitch[i - 1] : 0;
+    const value = clamp(
+      Math.round((pitch[i] + carry) * 10) / 10,
+      Math.max(-cap[i], prev - limit),
+      Math.min(cap[i], prev + limit),
+    );
+    carry = clamp(carry + pitch[i] - value, -0.05, 0.05);
+    pitch[i] = Math.round(value * 10) / 10;
+    height += (pitch[i] * horizontalRun(pitch[i])) / 1000;
+  }
+  return { pitch, datum: offset / sum };
 }
-
 // Fit a straight chord only where all intermediate observations agree.
 // Overlapping 200 m windows tolerate decimetre digitising noise without
 // treating an isolated collinear pair on a long curve as a tangent.
@@ -635,7 +703,16 @@ function showGeometry(r) {
       "  ·  캔트 " +
       row.cant +
       " mm  ·  " +
-      grade;
+      grade +
+      (row.height === null || row.source === "flat"
+        ? ""
+        : " · DEM " +
+          row.dem.toFixed(1) +
+          "m · 레일−지표 " +
+          (row.height - row.dem).toFixed(1) +
+          "m · 구배 변화 " +
+          (row.pitch - (rows[i - 1]?.pitch ?? 0)).toFixed(1) +
+          "‰");
   }
   slider.oninput = render;
   canvas.onclick = (e) => {

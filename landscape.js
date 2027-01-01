@@ -236,7 +236,7 @@ function landscape(
     const nx = (d - b) / length,
       nz = (a - c) / length,
       t = Math.abs(w) / 2;
-    const h = (elevated ? -10 : -0.5) + (water ? 0.19 : bridge ? 8.7 : 0.29);
+    const h = -opt.sections22[i].depth + (water ? 0.19 : bridge ? 8.7 : 0.29);
     function point(m, n, f, p, q = 0) {
       return [m + nx * f - nz * p, h + q, n + nz * f + nx * p];
     }
@@ -361,7 +361,7 @@ function landscape(
   }
   if (detailed && opt.roads) write("road_nodes.csv", junctions.join("\r\n"));
   const bands = opt.lite
-    ? [100, 180, 300, 500, 850]
+    ? [38, 70, 115, 180, 300, 500, 850]
     : [16, 32, 55, 85, 125, 175, 240, 310, 390, 480, 620, 810, 1080];
   const rawBase = r.path.map((o) => frame(o).at(0));
   const profile = r.path.map((o, i) => {
@@ -390,7 +390,11 @@ function landscape(
             banks.some(([l, h]) => s * d >= l - 5 && s * d <= h + 5)
           )
             return -11;
-          const delta = at(s * d) - base;
+          const delta =
+            at(s * d) -
+            (opt.slope && opt.sections22[i].type !== 1
+              ? rawBase[i] + opt.sections22[i].delta
+              : base);
           if (
             (d < 145 && density.get(key(i, s)) >= 3) ||
             (detailed &&
@@ -421,7 +425,7 @@ function landscape(
     const [road, streams] = counts.get(i) || [0, 0];
     let m = rows.get(i) || "";
     for (let [l, h] of water) {
-      const y = bridge ? -9.75 : -0.34;
+      const y = -opt.sections22[i].depth + (bridge ? 0.25 : 0.16);
       if (!bridge && l < 6 && h > -6) {
         if (-l > h) h = -8;
         else l = opt.dual ? 12 : 8;
@@ -492,6 +496,7 @@ function landscape(
           if (Math.max(a[j - 1], a[j], b[j], b[j - 1]) < 1) continue;
           if (
             j <= 3 &&
+            !opt.sections22[i].sides[+(side > 0)] &&
             !opt.lite &&
             Math.max(a[j], b[j]) > 4 &&
             a[j - 1] < 1 &&

@@ -63,7 +63,7 @@ function civilPlan(r, opt, files, folder, write, noise) {
         g.fillRect(random() * 512, random() * 256, random() * 4 + 1, 1.5);
       }
     });
-  if (opt.scene && !opt.lite)
+  if (opt.scene)
     for (let variant = 0; variant < 2; variant++)
       paint("canopy" + variant, (g) => {
         for (let j = 0; j < 26; j++) {
@@ -156,7 +156,9 @@ function civilPlan(r, opt, files, folder, write, noise) {
         steel,
         label,
         bounds,
-        trees: opt.scene && !opt.lite,
+        trees: opt.scene,
+        pier: type === 2 && end - i > 1 && (!steel || (j - i) % 2 === 1),
+        refuge: type === 1 && !entry && !exit && (j - i) % 8 === 4,
       };
       rows.push(
         [
@@ -181,7 +183,7 @@ function bore(l, h, section, lite) {
   const mid = (l + h) / 2,
     r = (h - l) / 2,
     rise = clamp(r * 0.55, 3.1, 4.7);
-  const divisions = lite ? 10 : 20;
+  const divisions = lite ? 16 : 24;
   const point = (j, z, d = 0) => {
     const a = (Math.PI * j) / divisions;
     return [
@@ -206,17 +208,16 @@ function bore(l, h, section, lite) {
       5,
       0.5,
     );
-    if (!lite)
-      for (const z of [0, 12.5])
-        m += face(
-          [
-            point(j, z, -0.04),
-            point(j, z + 0.105, -0.04),
-            point(j + 1, z + 0.105, -0.04),
-            point(j + 1, z, -0.04),
-          ],
-          dark,
-        );
+    for (const z of lite ? [0] : [0, 12.5])
+      m += face(
+        [
+          point(j, z, -0.04),
+          point(j, z + 0.105, -0.04),
+          point(j + 1, z + 0.105, -0.04),
+          point(j + 1, z, -0.04),
+        ],
+        dark,
+      );
   }
   for (const side of [-1, 1]) {
     const x = side < 0 ? l : h,
@@ -242,7 +243,31 @@ function bore(l, h, section, lite) {
         "SetEmissiveColor,154,165,168\r\n";
       m += box(edge(0.05) - 0.025, 0.55, z, 0.05, 0.13, 0.43, "243,174,49");
     }
-    if (!lite)
+    // Cable trough covers, walkway stripe, reflectors and emergency equipment.
+    m += box(
+      edge(0.77) - 0.035,
+      0.146,
+      -0.08,
+      0.07,
+      0.016,
+      25.16,
+      "216,182,82",
+    );
+    for (const z of [0, 5, 10, 15, 20]) {
+      m += box(edge(0.43) - 0.4, 0.144, z, 0.8, 0.012, 0.034, dark);
+      m +=
+        box(edge(0.115) - 0.03, 1.37, z, 0.06, 0.115, 0.29, "180,216,190") +
+        "SetEmissiveColor,81,117,93\r\n";
+    }
+    if (section.refuge) {
+      m += box(edge(0.11) - 0.08, 0.14, 8, 0.16, 2.44, 2.15, "47,58,60");
+      m += box(edge(0.205) - 0.035, 0.14, 8.05, 0.07, 2.03, 1.12, "84,105,107");
+      m +=
+        box(edge(0.23) - 0.06, 2.25, 8.26, 0.12, 0.32, 0.76, "23,157,106") +
+        "SetEmissiveColor,18,96,62\r\n";
+      m += box(edge(0.28) - 0.045, 2.35, 8.47, 0.09, 0.08, 0.36, white);
+    }
+    if (!lite || section.refuge)
       m += box(edge(0.16) - 0.11, 1.45, 8, 0.22, 0.83, 0.56, "156,53,35");
   }
   for (const [open, z, dir] of [
@@ -251,6 +276,100 @@ function bore(l, h, section, lite) {
   ]) {
     if (!open) continue;
     const top = rise + 6.7;
+    // Projecting hood with a drip moulding and a stepped concrete collar.
+    for (let j = 0; j < divisions; j++) {
+      const front = z - dir * 2.05;
+      m += face(
+        [
+          point(j, front, 0.15),
+          point(j + 1, front, 0.15),
+          point(j + 1, z, 0.15),
+          point(j, z, 0.15),
+        ],
+        "119,124,125",
+        "lining",
+        0.5,
+        0.6,
+      );
+      m += face(
+        [
+          point(j, front, 0.15),
+          point(j + 1, front, 0.15),
+          point(j + 1, front, 0.54),
+          point(j, front, 0.54),
+        ],
+        "202,204,193",
+      );
+      m += face(
+        [
+          point(j, front, 0.54),
+          point(j + 1, front, 0.54),
+          point(j + 1, z, 0.54),
+          point(j, z, 0.54),
+        ],
+        "137,142,135",
+      );
+    }
+    for (const side of [-1, 1]) {
+      const edge = side < 0 ? l : h;
+      const at = (d) => edge + side * d;
+      m += box(
+        at(0.38) - 0.22,
+        -0.54,
+        Math.min(z, z - 2.05 * dir),
+        0.44,
+        5,
+        2.05,
+        "176,182,178",
+      );
+      m += box(
+        at(1.2) - 0.09,
+        -0.48,
+        z - 0.52,
+        0.18,
+        top + 0.46,
+        1.04,
+        "103,111,110",
+      );
+      for (let j = 0; j < 6; j++)
+        m += box(
+          at(0.7) - 0.15,
+          0.27 + j * 0.24,
+          z - 0.61,
+          0.3,
+          0.23,
+          1.22,
+          j % 2 ? dark : gold,
+        );
+      for (let j = 0; j < 4; j++) {
+        const a = at(2 + j * 2.4),
+          b = at(4.4 + j * 2.4),
+          y = top - j * 1.86,
+          z0 = z - dir * (0.55 + j * 1.5),
+          z1 = z0 - dir * 1.5;
+        m += face(
+          [
+            [a, -0.55, z0],
+            [b, -0.55, z1],
+            [b, y - 1.86, z1],
+            [a, y, z0],
+          ],
+          white,
+          "concrete_wall_004",
+          1,
+          2,
+        );
+        m += face(
+          [
+            [a, y, z0],
+            [b, y - 1.86, z1],
+            [b, y - 1.86, z1 + dir * 0.7],
+            [a, y, z0 + dir * 0.7],
+          ],
+          grey,
+        );
+      }
+    }
     for (let j = 0; j < divisions; j++) {
       const a = point(j, z),
         b = point(j + 1, z);
@@ -277,10 +396,10 @@ function bore(l, h, section, lite) {
     // Close the front of the track bed, also at bridge-to-tunnel transitions.
     m += box(l, -11, z - 0.12, h - l, 10.52, 0.24, "118,117,108");
     if (section.trees) {
-      for (let j = -3; j <= 3; j++) {
-        const x = mid + j * 15,
+      for (let j = -4; j <= 4; j++) {
+        const x = mid + j * 11,
           y = top + Math.sin(j * 4) * 2 + 1.5;
-        const depth = z + dir * (6 + Math.abs(j) * 2);
+        const depth = z + dir * (2 + Math.abs(j) * 1.2);
         m += face(
           [
             [x - 9, Math.max(top + 0.25, y - 2), depth],
@@ -393,7 +512,9 @@ function bore(l, h, section, lite) {
   return m;
 }
 
-function viaduct(l, h, steel, lite) {
+function viaduct(l, h, section, lite, depth, endDepth) {
+  const steel = section.steel;
+  const base = -Math.max(depth, endDepth) - 1.3;
   const width = h - l,
     mid = (l + h) / 2,
     rail = "93,115,118",
@@ -403,26 +524,63 @@ function viaduct(l, h, steel, lite) {
     m += box(x - 0.19, -2.24, 0, 0.38, 1.26, 25, girder);
     m += box(x - 0.42, -2.34, 0, 0.84, 0.2, 25, girder);
   }
-  const n = Math.ceil(width / 11);
-  for (let j = 0; j < n; j++) {
-    const w = width / n,
-      x = l + w * (j + 0.5);
-    m += box(x - 1.12, -12, 10.96, 2.24, 8.5, 3.08, grey);
-    m += box(x - w * 0.46, -3.58, 10.85, w * 0.92, 0.91, 3.3, "178,175,164");
-    for (const d of [-1, 1]) {
-      m += box(x + d * w * 0.27 - 0.37, -2.67, 11.9, 0.74, 0.36, 1.2, dark);
-      m += beam(
-        x + d * 1,
-        -4.72,
-        x + d * w * 0.39,
-        -3.54,
-        12.5,
-        0.49,
-        2.6,
-        grey,
-      );
-    }
+  for (const [active, z] of [
+    [section.entry, 0],
+    [section.exit, 24],
+  ]) {
+    if (!active) continue;
+    m += box(l - 0.15, base, z, width + 0.3, -0.96 - base, 1.1, "154,154,146");
+    m += box(l, -0.475, z, width, 0.045, 0.12, dark);
   }
+  const n = Math.ceil(width / 11);
+  if (section.pier)
+    for (let j = 0; j < n; j++) {
+      const w = width / n,
+        x = l + w * (j + 0.5);
+      // Chamfered reinforced concrete pier with a flared cap and footing.
+      const points = [
+        [-1.22, -1.14],
+        [-0.95, -1.48],
+        [0.95, -1.48],
+        [1.22, -1.14],
+        [1.22, 1.14],
+        [0.95, 1.48],
+        [-0.95, 1.48],
+        [-1.22, 1.14],
+      ];
+      for (let k = 0; k < 8; k++) {
+        const [u, v] = points[k],
+          [a, b] = points[(k + 1) % 8];
+        m += face(
+          [
+            [x + u, base, 12.5 + v],
+            [x + a, base, 12.5 + b],
+            [x + a, -3.5, 12.5 + b],
+            [x + u, -3.5, 12.5 + v],
+          ],
+          "194,192,184",
+          "concrete_wall_004",
+          0.7,
+          Math.max(1, depth / 5),
+        );
+      }
+      m += box(x - 1.85, base, 10.51, 3.7, 1.62, 3.98, "139,143,139");
+      m += box(x - w * 0.47, -2.84, 10.74, w * 0.94, 0.2, 3.52, "147,151,148");
+      m += box(x - w * 0.46, -3.58, 10.85, w * 0.92, 0.91, 3.3, "178,175,164");
+      for (const d of [-1, 1]) {
+        m += box(x + d * w * 0.27 - 0.37, -2.67, 11.9, 0.74, 0.36, 1.2, dark);
+        m += beam(
+          x + d * 1,
+          -4.72,
+          x + d * w * 0.39,
+          -3.54,
+          12.5,
+          0.49,
+          2.6,
+          grey,
+        );
+      }
+    }
   for (const side of [-1, 1]) {
     const x = side < 0 ? l : h;
     m += box(x - 0.14, -0.5, -0.08, 0.28, 0.46, 25.16, grey);
@@ -442,11 +600,28 @@ function viaduct(l, h, steel, lite) {
       m += box(x - 0.045, y, 0, 0.09, 0.067, 25, rail);
     for (let j = 0; j < 10; j++)
       m += box(x - 0.053, -0.04, 2.5 * j, 0.106, 1.15, 0.1, rail);
-    if (!lite)
-      for (const z of [1, 13.5])
-        m += box(x - 0.065, 0.9, z, 0.13, 0.17, 0.32, gold);
+    const inner = x - side * 0.52;
+    m += box(inner - 0.3, -0.035, 0, 0.6, 0.12, 25, "165,165,154");
+    m += box(
+      inner - side * 0.28 - 0.026,
+      0.086,
+      0,
+      0.052,
+      0.01,
+      25,
+      "227,183,78",
+    );
+    for (let k = 0; k < 10; k++)
+      m += box(inner - 0.3, 0.085, 2.5 * k, 0.6, 0.012, 0.03, dark);
+    m += box(x + side * 0.13 - 0.08, -2.06, 1, 0.16, 1.8, 0.19, "88,102,103");
+    m += box(x - 0.11, -0.16, 0, 0.22, 1.32, 0.18, "112,122,124");
+    m += box(x - 0.12, 0.86, 0.18, 0.24, 0.19, 0.06, "219,181,80");
+    for (const z of [1, 13.5])
+      m += box(x - 0.065, 0.9, z, 0.13, 0.17, 0.32, gold);
     if (steel) {
       const u = x + side * 0.63;
+      for (const y of [0.15, 9.23])
+        m += box(u - 0.37, y, 0, 0.74, 0.13, 25, "94,129,135");
       for (const y of [-0.77, 9.35])
         m += box(u - 0.31, y, 0, 0.62, 0.72, 25, girder);
       for (let j = 0; j < 4; j++) {
