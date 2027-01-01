@@ -143,7 +143,9 @@ async function trace25(r, lo, hi, z, load, signal, progress) {
       );
     }
     const prior = r.fused20?.[i]?.offset || 0;
-    const hit = pair25(pixel, prior);
+    const hit =
+      pair25(pixel, prior) ??
+      (z === 18 && r.fused20?.[i]?.kind >= 0 ? ballast26(pixel, prior) : null);
     if (hit) {
       hits[i] = { ...hit, prior };
       report.matched++;
@@ -157,6 +159,14 @@ async function trace25(r, lo, hi, z, load, signal, progress) {
 // Second pass tracks image-supported absolute lateral targets. Everywhere
 // else anchor to the original integrated OpenBVE solution, including its yaw.
 function apply25(rows, r, E, N, tangent, stations, junction) {
+  // Retry with a stiffer curve penalty when a local constraint fails.
+  for (const penalty of [4, 9, 18]) {
+    if (tryTrace26(rows, r, E, N, tangent, stations, junction, penalty))
+      return true;
+  }
+  return false;
+}
+function tryTrace26(rows, r, E, N, tangent, stations, junction, penalty) {
   const { offsets, report, hits } = r.trace25;
   let rawBefore = 0,
     rawAfter = 0;
@@ -178,11 +188,13 @@ function apply25(rows, r, E, N, tangent, stations, junction) {
     }
     return { ...p, error: Math.abs(move), cross: -move };
   });
-  fit23(trial, U, V, tangent, stations, junction, active);
+  fit23(trial, U, V, tangent, stations, junction, active, null, penalty);
   trial.forEach((p, i) => {
     const shift = Math.hypot(p.x23 - rows[i].x23, p.y23 - rows[i].y23);
     if (
       !Number.isFinite(shift) ||
+      Math.abs(1 / (p.radius || Infinity) - 1 / (rows[i].radius || Infinity)) >
+        0.00075 ||
       shift > (r.block25[i] ? 0.04 : active[i] ? 0.92 : 0.3) ||
       (p.radius &&
         Math.abs(p.radius) <
@@ -199,6 +211,7 @@ function apply25(rows, r, E, N, tangent, stations, junction) {
     }
   });
   if (unsafe || !(after < before && rawAfter < rawBefore)) return false;
+  report.curvature_penalty = penalty;
   report.image_rms_before = Math.sqrt(rawBefore / count);
   report.image_rms_after = Math.sqrt(rawAfter / count);
   rows.forEach((p, i) => Object.assign(p, trial[i]));

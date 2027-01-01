@@ -349,11 +349,22 @@ function restore21(rows, E, N, tangent) {
 // north and 25 * heading correction. The scalar control is 25 * change in
 // block turn. Eliminate controls backwards, then replay rounded radii.
 // No teleporting or resetting accumulated position at the control points.
-function fit23(rows, E, N, tangent, stations, junction, active) {
+function fit23(
+  rows,
+  E,
+  N,
+  tangent,
+  stations,
+  junction,
+  active,
+  model,
+  imagePenalty = 18,
+  smoothing = false,
+) {
   const n = rows.length;
   if (n < 10) return;
   const gains = new Float64Array(4 * n);
-  for (let iteration = 0; iteration < 3; iteration++) {
+  for (let iteration = 0; iteration < (smoothing ? 1 : 3); iteration++) {
     let xx = 0,
       xy = 0,
       yy = 0,
@@ -378,19 +389,40 @@ function fit23(rows, E, N, tangent, stations, junction, active) {
         ch = hh + (xh * a + yh * b) / 2;
       const c = a * cx + b * cy + ch,
         v = vx * a + vy * b;
-      const reg = active
-        ? active[i] || active[i + 1]
-          ? 18
-          : 1e7
-        : p.radius
-          ? 90
-          : 1e10;
+      const design = model?.[i];
+      const eligible =
+        design && !junction[i] && !stations[i] && Math.abs(turn) < 0.09;
+      const delta = eligible ? clamp(design.k * run - turn, -0.006, 0.006) : 0;
+      const reg = design
+        ? p.radius
+          ? smoothing
+            ? 90
+            : 18
+          : design.k && Math.abs(delta) > 0.002
+            ? 120
+            : 1e10
+        : active
+          ? active[i] || active[i + 1]
+            ? imagePenalty
+            : 1e7
+          : p.radius
+            ? 90
+            : 1e10;
       const inv = 1 / (reg + ch + (cx * a + cy * b) / 2);
       const k = 4 * i;
       gains[k] = cx * inv;
       gains[k + 1] = cy * inv;
       gains[k + 2] = c * inv;
-      gains[k + 3] = (vh + v / 2) * inv;
+      gains[k + 3] =
+        (vh +
+          v / 2 -
+          (eligible && reg < 1e6
+            ? reg *
+              delta *
+              (smoothing ? 0.65 : design.transition ? 0.25 : 0.12) *
+              25
+            : 0)) *
+        inv;
       const w = active
         ? active[i]
           ? 1
@@ -444,7 +476,7 @@ function fit23(rows, E, N, tangent, stations, junction, active) {
       y += v;
       yaw += d;
     }
-    if (!(loss < old)) break;
+    if (!smoothing && !(loss < old)) break;
     rows.forEach((p, i) => Object.assign(p, next[i]));
   }
 }
@@ -617,6 +649,14 @@ function routeGeometry(r, opt) {
   });
   restore21(rows, east, north, tangent);
   fit23(rows, east, north, tangent, stations, junction);
+  if (
+    typeof design26 === "function" &&
+    r.seq?.length &&
+    n >= 10 &&
+    !r.edits?.length
+  )
+    solve26(r, rows, east, north, tangent, stations, junction, speeds);
+  else delete r.design26;
   r.block25 = path.map(
     (o, i) =>
       i < 3 ||
@@ -743,6 +783,29 @@ function showGeometry(r) {
     "회 · 측방 편차 최대 " +
     Math.max(...rows.map((p) => Math.abs(p.cross))).toFixed(2) +
     " m";
+  const design = r.design26?.stats,
+    report = r.trace25?.report;
+  $("designStatus26").textContent = design
+    ? "5 m 설계 추정 · 직선 " +
+      design.straight +
+      " / 원곡선 " +
+      design.circular +
+      " / 완화 " +
+      design.transitions +
+      (design.applied ? " · 적용" : " · 기존 선형 유지")
+    : "";
+  $("traceStatus26").textContent = report
+    ? "영상 후보 " +
+      report.accepted +
+      "점 · " +
+      (report.applied
+        ? "RMS " +
+          report.image_rms_before.toFixed(3) +
+          " → " +
+          report.image_rms_after.toFixed(3) +
+          " m"
+        : "보정 보류")
+    : "";
   quality21(r, rows);
   const canvas = $("profilePlot"),
     g = canvas.getContext("2d"),

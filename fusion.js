@@ -113,10 +113,13 @@ function fusion20(r, junction, stations) {
     const run = candidates.slice(Math.max(0, i - 2), i + 3);
     if (
       run.length !== 5 ||
-      run.some((v) => !v || v.kind !== q.kind || Math.abs(v.x - q.x) > 0.65)
+      run.some(
+        (v) => !v || Math.abs(v.x - q.x) > (v.kind === q.kind ? 0.65 : 0.3),
+      )
     )
       return 0;
-    return clamp(q.x * 0.32, -0.45, 0.45);
+    const median = run.map((v) => v.x).sort((a, b) => a - b)[2];
+    return clamp((0.6 * q.x + 0.4 * median) * 0.32, -0.45, 0.45);
   });
   const filtered = fairSeries(
     offsets,

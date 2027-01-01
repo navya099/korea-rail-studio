@@ -346,6 +346,22 @@ function generate(r, selected, opt) {
   const geometry = routeGeometry(r, opt);
   const sections = civilSections22(r, geometry, opt, urban, write);
   opt.sections22 = sections;
+  if (r.design26)
+    write(
+      "design26.csv",
+      ["start_m,end_m,estimated_radius_m,applied_as_prior"]
+        .concat(
+          r.design26.segments.map((s) =>
+            [
+              5 * s.a,
+              Math.min(5 * s.b, (r.path.length - 1) * 25),
+              s.k ? (1 / s.k).toFixed(2) : 0,
+              Number(r.design26.stats.applied),
+            ].join(","),
+          ),
+        )
+        .join("\r\n"),
+    );
   if (r.trace25)
     write(
       "imagery-targets.csv",
@@ -431,6 +447,8 @@ function generate(r, selected, opt) {
         previous_m: geometry.before,
         current_m: geometry.after,
         imagery: r.trace25?.report,
+        design: r.design26?.stats,
+        parallel_adjustments: opt.layout?.adjustments26?.length,
       },
       null,
       2,
@@ -1110,7 +1128,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.25 " +
+      " / Korea Rail Studio 0.26 " +
       (simulation21 ? "의성 복선 가정 (개통 미확인)" : "") +
       " / © OpenStreetMap contributors",
     ".Gauge 1435",
