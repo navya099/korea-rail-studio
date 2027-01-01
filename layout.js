@@ -70,7 +70,7 @@ function buildLayout(r, width, service = true) {
   }
   // Do not draw the continuation of the driven rail over the padded station lead.
   const tail = new Set();
-  if (r.pattern)
+  {
     for (const row of rows) {
       const ids = row[5];
       for (const [index, id] of ids.entries())
@@ -88,6 +88,7 @@ function buildLayout(r, width, service = true) {
           }
         }
     }
+  }
   const links = [],
     starts = new Map(),
     ends = new Map();
@@ -132,6 +133,15 @@ function buildLayout(r, width, service = true) {
           ))
       )
         continue;
+      // An unconnected bridge crossing cannot be rendered as an at-grade rail.
+      // Follow the layer of the driven edge at the actual intersection.
+      if (a.x * b.x < 0 && !axis.has(u) && !axis.has(v)) {
+        const at = a.s - (dz * a.x) / span;
+        const main = source.get(
+          r.path[clamp(Math.round((at - 250) / 25), 0, n - 1)].w,
+        );
+        if (main[1] !== type || Number(main[2]) !== Number(layer)) continue;
+      }
       if (type !== ref[1] && Math.abs((a.x + b.x) / 2) > 12) continue;
       const l = { a, b, row, slope: span / dz };
       links.push(l);

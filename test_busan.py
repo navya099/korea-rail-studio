@@ -30,10 +30,10 @@ with sync_playwright() as pw:
     assert all(t["route_m"] is not None for t in audit["checks"])
     page.click('#toggle')
     page.locator('#audit summary').click()
-    page.locator('#map').screenshot(path='../Route-v019.png')
-    page.locator('#geometryPanel').screenshot(path='../Profile-v019.png')
+    page.locator('#map').screenshot(path='../Route-v020.png')
+    page.locator('#geometryPanel').screenshot(path='../Profile-v020.png')
     with page.expect_download(timeout=900000) as dl:page.click('#save')
-    path=Path('../Cheongnyangni-Bujeon-v019.zip')
+    path=Path('../Cheongnyangni-Bujeon-v020.zip')
     dl.value.save_as(path)
     with zipfile.ZipFile(path) as z:
         assert not z.testzip()

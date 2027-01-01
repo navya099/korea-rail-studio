@@ -179,10 +179,12 @@ function routeGeometry(r, opt) {
       i === 1 ? theta : headings.at(-1) + wrapAngle(theta - headings.at(-1)),
     );
   }
+  const fused =
+    typeof fusion20 === "function" ? fusion20(r, junction, stations) : null;
   const smooth = fairSeries(
     headings,
     headings.map(() => 1),
-    3,
+    2,
   );
   const tangent = [smooth[0] - (smooth[1] - smooth[0]) / 2];
   for (let i = 1; i < n - 1; i++) tangent.push((smooth[i - 1] + smooth[i]) / 2);
@@ -237,9 +239,9 @@ function routeGeometry(r, opt) {
     const run = horizontalRun(pitch[i]);
     // Gently steer back to the observed alignment after filtering and rounding.
     const target =
-      (tangent[i] - yaw) * 0.25 +
+      (tangent[i] - yaw) * 0.65 +
       turns[i + 1] -
-      clamp(cross * 0.013, -0.004, 0.004);
+      clamp((cross - (fused?.[i].offset ?? 0)) * 0.006, -0.012, 0.012);
     const fixed =
       circular[i] &&
       Math.abs(cross) < 0.65 &&

@@ -128,9 +128,9 @@ function search(start, end, prefer, visit, pins = []) {
         : prefer < 0 || prefer === l;
       const factor = match ? 1 : lines[l].startsWith("미분류") ? 1.3 : 4;
       const penalty =
-        (dir === -1 ? d * 12 : 0) +
-        (dir === 5 && cur.w !== w ? 450 : 0) +
-        (graph[id].length > 2 ? 2400 : 80) * turn * turn;
+        (dir === -1 ? d * 40 + 100 : 0) +
+        (dir === 5 && cur.w !== w ? 1250 : 0) +
+        (graph[id].length > 2 ? 12000 : 80) * turn * turn;
       push({
         id: v,
         stage: stage + Number(enter),

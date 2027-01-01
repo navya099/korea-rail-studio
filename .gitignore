@@ -3,3 +3,5 @@ Rail.html
 terrain.gz
 *.exe
 relief.gz
+/references20.gz
+__pycache__/

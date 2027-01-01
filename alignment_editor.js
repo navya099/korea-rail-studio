@@ -54,6 +54,7 @@ function editCSV(edits) {
 function editProject(r) {
   return {
     version: 1,
+    sources: r.sourceRules ?? [],
     route: [
       r.list[0].name,
       r.list.at(-1).name,
@@ -269,6 +270,25 @@ function renderEditor(r, i, rows) {
   for (let j = -5; j <= 5; j++)
     stroke([700 + 140 * j, 0], [700 + 140 * j, c.height], "#27485b", 2);
   stroke([0, mid], [1400, mid], "#315769", 2);
+  const pick = r.fused20?.[i];
+  $("info20").textContent = pack20
+    ? "현재 참조 " +
+      (refNames20[pick?.kind] ?? "OSM") +
+      " · 횡방향 목표 " +
+      (pick?.offset ?? 0).toFixed(2) +
+      " m · 보정 " +
+      r.fused20.filter((v) => v.kind >= 0).length +
+      " / " +
+      rows.length +
+      " 블록"
+    : "외부 자료 팩 없음 · OSM 사용";
+  $("rules20").textContent = (r.sourceRules ?? [])
+    .map((v) => v.from + "–" + v.to + " m " + (refNames20[v.kind] ?? "OSM"))
+    .join(" · ");
+  if ($("layers20").checked)
+    for (const e of refs20(o.p, Math.ceil(width / 160))) {
+      if (visible(e)) stroke(xy(e.a), xy(e.b), colors20[e.kind], 3);
+    }
   const hits = [];
   for (const e of edges19) {
     if (!visible(e)) continue;
@@ -589,6 +609,7 @@ $("source19").onchange = guard19(async () => {
       JSON.stringify(data.route) !== JSON.stringify(editProject(current).route)
     )
       throw Error("저장 당시의 출발·도착·경유 조건과 다릅니다.");
+    const rules = validate20(data.sources ?? [], Math.ceil(data.length / 25));
     reroute19(
       data.pins,
       data.edits,
@@ -596,6 +617,8 @@ $("source19").onchange = guard19(async () => {
       true,
       data.length,
     );
+    current.sourceRules = rules;
+    showGeometry(current);
   }
   $("status19").textContent =
     "구간 " + current.edits.length + "개를 적용했습니다.";
@@ -667,3 +690,23 @@ $("sample19").onclick = guard19(() => {
   run(sample);
   jump19(1125);
 });
+$("layers20").onchange = () => jump19(+$("alignAt").value);
+$("set20").onclick = guard19(() => {
+  const from = +$("editStart").value,
+    to = +$("editEnd").value,
+    kind = +$("src20").value;
+  const rules = (current.sourceRules ?? []).filter(
+    (v) => v.from !== from || v.to !== to,
+  );
+  rules.push({ from, to, kind });
+  current.sourceRules = validate20(
+    rules.sort((a, b) => a.from - b.from),
+    current.path.length,
+  );
+  showGeometry(current);
+  jump19(from);
+});
+$("reset20").onclick = () => {
+  current.sourceRules = [];
+  showGeometry(current);
+};

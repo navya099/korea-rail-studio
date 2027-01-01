@@ -344,8 +344,18 @@ function generate(r, selected, opt) {
   operationReport(r, selected, write);
   const layout = opt.layout;
   const geometry = routeGeometry(r, opt);
-  write("alignment-project.json",JSON.stringify(editProject(r),null,2));
-  write("alignment-input.csv",editCSV(r.edits??[]));
+  write("alignment-project.json", JSON.stringify(editProject(r), null, 2));
+  write("alignment-input.csv", editCSV(r.edits ?? []));
+  if (r.fused20)
+    write(
+      "sources.csv",
+      [
+        "distance_m,source,target_lateral_m",
+        ...r.fused20.map(({ kind, offset }, i) =>
+          [25 * i, refNames20[kind] ?? "OSM", offset.toFixed(4)].join(","),
+        ),
+      ].join("\r\n"),
+    );
   if (r.audit) write("routing.json", JSON.stringify(r.audit, null, 2));
   if (layout)
     stationObjects(
@@ -1083,7 +1093,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.19 / © OpenStreetMap contributors",
+      " / Korea Rail Studio 0.20 / © OpenStreetMap contributors",
     ".Gauge 1435",
     ...definitions,
     ...(opt.sky
