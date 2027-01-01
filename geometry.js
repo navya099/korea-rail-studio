@@ -772,6 +772,7 @@ function showGeometry(r) {
     g.fillStyle = "#fff";
     g.fillRect(x(i), 16, 2, 321);
     renderEditor(r, i, rows);
+    imagery24.sync(r, i, rows);
     const grade =
       row.source === "manual"
         ? "입력 " + row.pitch + "‰"

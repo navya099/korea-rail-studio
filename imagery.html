@@ -1,0 +1,209 @@
+<button id="open24" disabled>위성사진 · 선형 겹쳐 보기</button>
+<dialog id="atlas24" aria-label="브이월드 영상 지도">
+  <div class="bar24">
+    <strong>영상 지도</strong><b id="route24"></b><span id="position24"></span
+    ><button id="close24">닫기 ×</button>
+  </div>
+  <div class="tools24">
+    <select id="base24" aria-label="배경 지도">
+      <option value="Satellite">브이월드 위성</option>
+      <option value="Base">브이월드 일반</option>
+      <option value="off">선형만 보기</option>
+      <option value="segment">QGIS 세그먼트</option>
+      <option value="local">내 XYZ 타일</option>
+    </select>
+    <button id="pair24" hidden>PNG + SHP 열기</button
+    ><input type="file" multiple hidden id="input24" accept=".png,.shp" />
+    <button id="files24" hidden>폴더 열기</button
+    ><input id="folder24" type="file" webkitdirectory multiple hidden />
+    <button id="retry24">다시 받기</button>
+    <label
+      >밝기 <input type="range" id="light24" min="10" max="100" value="85"
+    /></label>
+    <button id="out24" aria-label="축소">−</button
+    ><select id="zoom24" aria-label="지도 확대 단계"></select
+    ><button id="in24" aria-label="확대">＋</button>
+    <button id="home24">선로 중심</button><button id="edit24">편집기로</button>
+  </div>
+  <div class="view24">
+    <canvas id="photo24" aria-label="영상과 선로 지도"></canvas
+    ><canvas
+      id="rails24"
+      aria-label="드래그로 이동, 휠로 확대, 클릭으로 가까운 선로 선택"
+    ></canvas>
+    <div id="status24" role="status"></div>
+    <div id="north24">▲<br />N</div>
+    <div id="credit24"></div>
+  </div>
+  <div id="legend24"></div>
+  <div class="tools24">
+    <select id="station24" aria-label="역 이동"></select
+    ><button id="back24">−25</button
+    ><label>출발 후 <input type="number" id="at24" min="0" step="25" /> m</label
+    ><button id="next24">+25</button
+    ><input
+      type="range"
+      id="seek24"
+      min="0"
+      step="25"
+      aria-label="노선 위치"
+    /><span id="rv24"></span>
+  </div>
+  <div class="note24">
+    <span id="coords24"></span>　·　드래그 이동 / 휠 확대 / 클릭으로 주행선
+    선택　·　점선은 OSM 터널
+  </div>
+</dialog>
+<style>
+  #open24 {
+    margin: 14px 0 0;
+    background: #076b65;
+    color: white;
+    border: 0;
+  }
+  #atlas24 {
+    padding: 0;
+    width: min(1440px, 97vw);
+    height: min(960px, 96vh);
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 15px;
+    color: #173449;
+    background: white;
+    box-shadow: 0 20px 70px #06192555;
+  }
+  #atlas24[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  #atlas24::backdrop {
+    background: #071824c4;
+  }
+  #atlas24 .bar24,
+  #atlas24 .tools24,
+  #legend24 {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 18px;
+    flex-wrap: wrap;
+  }
+  #atlas24 .bar24 {
+    background: #112b40;
+    color: white;
+    gap: 20px;
+  }
+  #atlas24 strong {
+    font-size: 20px;
+    color: #80e7d4;
+  }
+  #atlas24 #position24 {
+    color: #cedfe8;
+    margin-left: auto;
+  }
+  #atlas24 button,
+  #atlas24 select,
+  #atlas24 input {
+    width: auto;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  #atlas24 label {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    gap: 4px;
+    font-size: 14px;
+  }
+  #atlas24 .view24 {
+    position: relative;
+    min-height: 240px;
+    flex: 1;
+    overflow: hidden;
+    background: #102838;
+  }
+  #atlas24 canvas {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    height: 100%;
+    border-radius: 0;
+    touch-action: none;
+  }
+  #rails24 {
+    cursor: crosshair;
+  }
+  #status24,
+  #north24,
+  #credit24 {
+    position: absolute;
+    pointer-events: none;
+    color: white;
+    background: #0b1f30eb;
+    font-size: 13px;
+    border-radius: 6px;
+    padding: 6px 10px;
+  }
+  #status24 {
+    top: 14px;
+    left: 16px;
+    max-width: 80%;
+  }
+  #north24 {
+    top: 14px;
+    right: 16px;
+    text-align: center;
+    font-weight: bold;
+  }
+  #credit24 {
+    bottom: 10px;
+    right: 14px;
+    font-size: 11px;
+  }
+  #atlas24 #seek24 {
+    flex: 1;
+    min-width: 90px;
+    padding: 0;
+  }
+  #atlas24 #light24 {
+    width: 85px;
+    padding: 0;
+  }
+  #atlas24 #at24 {
+    width: 100px;
+  }
+  #atlas24 #edit24 {
+    background: #08776f;
+    color: white;
+    margin-left: auto;
+  }
+  #atlas24 #station24 {
+    max-width: 235px;
+  }
+  #atlas24 #legend24 {
+    background: #17364b;
+    gap: 10px 18px;
+  }
+  #legend24 label[hidden] {
+    display: none;
+  }
+  #legend24 label {
+    color: white;
+    cursor: pointer;
+  }
+  #legend24 i {
+    width: 22px;
+    height: 4px;
+    border-radius: 2px;
+  }
+  .note24 {
+    font-size: 13px;
+    color: #516d7c;
+    padding: 0 18px 11px;
+  }
+  #coords24,
+  #rv24 {
+    font-variant-numeric: tabular-nums;
+  }
+</style>
