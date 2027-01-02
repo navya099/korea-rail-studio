@@ -201,6 +201,16 @@ function attach29(r, data, samples) {
   data.samples29 = samples;
   data.multi = classify29(r, samples);
   data.report.multi29 = data.multi.stats;
+  if (typeof graph30 === "function") {
+    const g = (data.multi.graph30 = graph30(r, data.multi));
+    data.report.graph30 = {
+      nodes: g.nodes.length,
+      edges: g.links.length,
+      bridges: g.links.filter((e) => e.kind === "gap").length,
+      branches: g.links.filter((e) => e.kind === "branch").length,
+      candidates: g.candidates.length,
+    };
+  }
   return data;
 }
 

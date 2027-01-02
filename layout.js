@@ -299,11 +299,18 @@ function buildLayout(r, width, service = true) {
         if ((ref[1] === 1) !== (row[1] === 1)) continue;
         const x = cm(a.x + (s - a.s) * slope),
           y = cm(a.x + (end - a.s) * slope);
-        if (Math.max(Math.abs(x), Math.abs(y)) < 0.09) continue;
+        // Preserve both legs at a mapped junction, including a short toe.
+        if (
+          Math.max(Math.abs(x), Math.abs(y)) < 0.09 &&
+          degree[a.id] < 3 &&
+          degree[b.id] < 3
+        )
+          continue;
         const prev = block.parts.at(-1);
         if (
           prev &&
           prev.chain === chain &&
+          degree[a.id] < 3 &&
           Math.abs(prev.end - s) < 0.03 &&
           Math.abs(prev.y - x) < 0.05
         ) {
@@ -711,6 +718,16 @@ function layoutPreview(r) {
     " m · " +
     (1 + b.parts.filter((p) => p.s <= at && p.end > at).length) +
     "선 · 진행 방향 →";
+  if (k >= 10 && k < r.path.length + 10) {
+    const section = compare30(r, k - 10);
+    document.getElementById("trackStatus").textContent +=
+      " · 좌우 25 m 생성 " +
+      section.rails.length +
+      "선" +
+      (r.trace25?.multi
+        ? " / 영상 후보 " + section.seen + " / 일치 " + section.matched
+        : "");
+  }
   const near = layout.turnouts.filter((t) => Math.abs(t.s - at) <= 300);
   if (near.length) {
     const t = near.sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at))[0];

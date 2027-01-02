@@ -154,7 +154,15 @@ function side21(a, b, w) {
   return Math.abs(sum) >= 2 ? Math.sign(sum) : 0;
 }
 
-function search(start, end, prefer, visit, pins = [], transfer = 1250) {
+function search(
+  start,
+  end,
+  prefer,
+  visit,
+  pins = [],
+  transfer = 1250,
+  sideWeight = 0.2,
+) {
   const ordered = Array.isArray(prefer) ? prefer : [];
   const q = [],
     cost = new Map(),
@@ -270,7 +278,7 @@ function search(start, end, prefer, visit, pins = [], transfer = 1250) {
         );
       const penalty =
         (diverge ? 160 : 0) +
-        (!dir && side21(points[id], points[v], w) < 0 ? d * 0.2 : 0) +
+        (!dir && side21(points[id], points[v], w) < 0 ? d * sideWeight : 0) +
         (dir === -1 ? d * 40 + 100 : 0) +
         (dir === 5 && cur.dir !== 5 ? transfer : 0) +
         (graph[id].length > 2 ? 12000 : 80) * turn * turn;
@@ -292,6 +300,115 @@ function search(start, end, prefer, visit, pins = [], transfer = 1250) {
 }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 // Compare complete legal routes, never jump between two nearby map points.
+// Compare legal alternatives between common nodes. Do not divert across
+// platforms by proximity alone or change an explicit crossover instruction.
+function paired30(start, end, prefer, pins = []) {
+  const base = through29(start, end, prefer, pins);
+  base.request.paired30 = true;
+  if (
+    pins.length ||
+    simulation21 ||
+    start.virtual ||
+    end.virtual ||
+    !base.seq.some(([a, b, w, , tag]) => !tag && side21(a, b, w) < 0)
+  )
+    return base;
+  const order = Array.isArray(prefer) ? [...prefer].reverse() : prefer;
+  const reverse = through29IfReachable(end, start, order);
+  if (!reverse.length) return base;
+  const shared = new Map(reverse.map(([a, b]) => [b, a]));
+  const alt = search(start, end, prefer, null, [], 5000, 4);
+  const anchor = new Map(alt.map(([p], i) => [p, i]));
+  if (!alt.length || anchor.size !== alt.length) return base;
+  const seq = [],
+    changes = [];
+  let m = 0;
+  const sum = (t) => t.reduce((s, e) => s + e[3], 0);
+  for (let i = 0; i < base.seq.length;) {
+    const e = base.seq[i],
+      j = anchor.get(e[0]);
+    let k = i + 1;
+    if (
+      j != null &&
+      alt[j][1] !== e[1] &&
+      i > 0 &&
+      j > 0 &&
+      alt[j - 1][0] === base.seq[i - 1][0]
+    ) {
+      while (k < base.seq.length && !anchor.has(base.seq[k][0])) k++;
+      const endIndex = anchor.get(base.seq[k]?.[0]);
+      if (endIndex > j && alt[endIndex][1] === base.seq[k][1]) {
+        const old = base.seq.slice(i, k),
+          next = alt.slice(j, endIndex);
+        const oldLen = sum(old),
+          newLen = sum(next);
+        const sign = (es, v) =>
+          sum(es.filter(([a, b, w]) => side21(a, b, w) === v));
+        const allowed = new Set([
+          base.seq[i - 1][2][0],
+          ...old.map((v) => v[2][0]),
+          base.seq[k][2][0],
+        ]);
+        if (
+          oldLen <= 2000 &&
+          Math.abs(newLen - oldLen) < 10 &&
+          [...old, ...next].every(
+            ([a, b, w, , dir]) => !dir && allowed.has(w[0]) && w[1] !== 1,
+          ) &&
+          old.every(([a, b]) => shared.get(a) === b) &&
+          next.every(([a, b]) => shared.get(a) !== b) &&
+          sign(old, -1) >= 100 &&
+          sign(old, 1) === 0 &&
+          sign(next, 1) >= 100 &&
+          sign(next, -1) === 0
+        ) {
+          changes.push({
+            from_m: Math.round(m),
+            to_m: Math.round(m + newLen),
+            old_m: oldLen,
+            new_m: newLen,
+          });
+          seq.push(...next);
+          m += newLen;
+          i = k;
+          continue;
+        }
+      }
+    }
+    seq.push(e);
+    m += e[3];
+    i++;
+  }
+  if (!changes.length) return base;
+  const result = route(start, end, prefer, seq, pins);
+  if (
+    result.list.length !== base.list.length ||
+    result.list.some((s, i) => base.list[i].name !== s.name) ||
+    Math.abs(result.len - base.len) > 20 ||
+    result.path.some((p, i) => !base.path[i] || dist(p.p, base.path[i].p) > 28)
+  )
+    return base;
+  const audit = routeAudit(
+    result,
+    Array.isArray(prefer) ? prefer : prefer < 0 ? [] : [prefer],
+  );
+  if (
+    audit.crossovers > base.audit.crossovers ||
+    audit.opposing_m > base.audit.opposing_m
+  )
+    return base;
+  Object.assign(audit, {
+    separated30: changes,
+    before29: base.audit.before29,
+    replaced29: base.audit.replaced29,
+  });
+  return Object.assign(result, { audit, request: base.request, pins });
+}
+function through29IfReachable(start, end, order) {
+  return search(start, end, order).length
+    ? through29(start, end, order).seq
+    : [];
+}
 function through29(start, end, prefer, pins = []) {
   const base = route(start, end, prefer, null, pins);
   base.request.keep29 = true;
@@ -570,7 +687,8 @@ function pairedAudit21(r) {
   const { start, end, prefer } = r.request;
   const order = Array.isArray(prefer) ? [...prefer].reverse() : prefer;
   let rev = search(end, start, order);
-  if (rev.length && r.request.keep29) rev = through29(end, start, order).seq;
+  if (rev.length && r.request.keep29)
+    rev = (r.request.paired30 ? paired30 : through29)(end, start, order).seq;
   const reverse = new Map(rev.map(([a, b]) => [b, a]));
   const shared = [],
     directions21 = [];

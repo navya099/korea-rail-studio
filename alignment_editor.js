@@ -516,7 +516,12 @@ function reroute19(pins, edits, at, record = true, expected) {
     throw Error("자유 경로를 먼저 탐색하세요.");
   const { start, end, prefer } = current.request;
   const next = current.request?.keep29
-    ? through29(start, end, prefer, pins)
+    ? (current.request.paired30 ? paired30 : through29)(
+        start,
+        end,
+        prefer,
+        pins,
+      )
     : route(start, end, prefer, null, pins);
   if (expected != null && expected !== next.len)
     throw Error("경로 길이가 일치하지 않습니다.");

@@ -131,6 +131,8 @@ const imagery24 = (() => {
     ["영상 배선 · 강함", "#52ddff", 2.7],
     ["추정", "#ff91e7", 2],
     ["분기 후보", "#ff5049", 5],
+    ["연결 추정", "#bb93ff", 3],
+    ["누락 후보", "#fff076", 3],
   ];
   const checks = layers.map(([name, color], k) => {
     const label = document.createElement("label"),
@@ -351,7 +353,7 @@ const imagery24 = (() => {
     if (!data) return;
     save19(
       data.multi
-        ? "trace29.json"
+        ? "trace30.json"
         : data.report.engine === 28
           ? "trace28.json"
           : "trace25.json",
@@ -466,7 +468,7 @@ const imagery24 = (() => {
             ? " · 영상 선로 조각 " +
               data.multi.stats.chains +
               " · 분기 후보 " +
-              data.multi.stats.branches
+              (q.graph30?.branches ?? data.multi.stats.branches)
             : "") +
           (q.conflicts ? " · 해상도 충돌 " + q.conflicts : ""),
       );
@@ -624,6 +626,19 @@ const imagery24 = (() => {
     }
     const trace = preview ?? route.trace25;
     if (trace?.multi) {
+      const graph = trace.multi.graph30,
+        z = +zoom.value;
+      const location = (p) => lonlat24(strip25(route.path[p.i], z)(0, p.d), z);
+      const ids = new Set(graph?.candidates);
+      for (const e of graph?.links ?? []) {
+        if (e.kind === "observed") continue;
+        const line = {
+          a: location(graph.nodes[e.a]),
+          b: location(graph.nodes[e.b]),
+          tunnel: true,
+        };
+        if (include(line)) segments[e.kind === "gap" ? 12 : 11].push(line);
+      }
       let prev;
       for (const p of trace.multi.points) {
         const a = route.path[p.i];
@@ -637,9 +652,9 @@ const imagery24 = (() => {
           b: lonlat24(strip25(a, z)(0, p.d), z),
         };
         if (include(line))
-          segments[
-            p.branch || prev.branch ? 11 : p.strong && prev.strong ? 9 : 10
-          ].push(line);
+          segments[ids.has(p.id) ? 13 : p.strong && prev.strong ? 9 : 10].push(
+            line,
+          );
         prev = p;
       }
     }
