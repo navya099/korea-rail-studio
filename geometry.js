@@ -681,8 +681,13 @@ function routeGeometry(r, opt) {
       apply25(rows, r, east, north, tangent, stations, junction);
   }
   if (r.edits?.length) applyAlignment(rows, r.edits, east, north, tangent);
+  r.switches27 =
+    typeof restore27 === "function" && r.seq?.length && !r.edits?.length
+      ? restore27(r, opt.layout, rows, east, north, tangent)
+      : [];
   const limits = rows.map((v, i) =>
     !opt.cant ||
+    v.switch27 ||
     junction[i] ||
     stations[i] ||
     i === 0 ||
@@ -773,6 +778,7 @@ function showGeometry(r) {
     slope: $("slope").checked,
     speed: +$("speed").value || 80,
   });
+  if (typeof preview27 === "function") r.preview27 = preview27(r, result.rows);
   const { rows, after } = result,
     n = rows.length;
   $("curveStats").textContent =
@@ -794,6 +800,14 @@ function showGeometry(r) {
       design.transitions +
       (design.applied ? " · 적용" : " · 기존 선형 유지")
     : "";
+  if (r.switches27.length)
+    $("designStatus26").textContent +=
+      " · 분기부 보정 " +
+      r.switches27.filter((p) => p.applied).length +
+      "/" +
+      r.switches27.length +
+      " · SCO " +
+      r.switches27.filter((p) => p.kind === "SCO").length;
   $("traceStatus26").textContent = report
     ? "영상 후보 " +
       report.accepted +

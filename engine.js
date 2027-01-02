@@ -59,6 +59,18 @@ if (groups.has("청량리 · 경원선") && !groups.has("청량리 · 중앙선"
 // Arrivals from opposite directions at a switch must not share a best cost.
 // A parallel main on the left implies the wrong side for a left-running line.
 // Only score selected conventional railways; never override explicit tags.
+// Four crossover legs sharing the diamond do not form a fifth switch.
+// Only constrain nodes where both continuous ways are unambiguous.
+function diamond27(id) {
+  const legs = graph[id];
+  return (
+    legs.length === 4 &&
+    legs.every(
+      ([, , w, tag]) =>
+        tag === 5 && legs.filter((e) => e[2] === w).length === 2,
+    )
+  );
+}
 let pairing21;
 function side21(a, b, w) {
   if (
@@ -76,7 +88,8 @@ function side21(a, b, w) {
   const cell = (p) => Math.floor(p[0] * 300) * 50000 + Math.floor(p[1] * 300);
   if (!pairing21) {
     pairing21 = new Map();
-    for (const way of ways) {
+    for (const [wi, way] of ways.entries()) {
+      if (directions[wi] === 5) continue;
       let prev;
       for (const id of way[3]) {
         const q = points[id];
@@ -131,7 +144,8 @@ function side21(a, b, w) {
             Y = dy(p, e.p),
             along = -X * e.x - Y * e.y;
           if (along < 0 || along > e.len) continue;
-          const offset = X * y - Y * x;
+          // Measure to the perpendicular foot, not a remote endpoint of the chord.
+          const offset = (X + along * e.x) * y - (Y + along * e.y) * x;
           if (Math.abs(offset) >= 3.2 && Math.abs(offset) <= 26)
             sign |= offset < 0 ? 1 : 2;
         }
@@ -196,6 +210,7 @@ function search(start, end, prefer, visit, pins = []) {
     for (const [v, d, w, dir] of graph[id]) {
       if (w.construction && !simulation21) continue;
       if (v === prev?.id || dir === -2) continue;
+      if (prev && cur.w !== w && diamond27(id)) continue;
       if (start.virtual && end.virtual && start.l === end.l && w[0] !== start.l)
         continue;
       const theta = Math.atan2(
@@ -234,10 +249,30 @@ function search(start, end, prefer, visit, pins = []) {
         ? enter || ordered[stage - 1] === l
         : prefer < 0 || prefer === l;
       const factor = match ? 1 : lines[l].startsWith("미분류") ? 1.3 : 4;
+      // Charge a transfer once per continuous crossover, even for split ways.
+      // Prefer staying on a through track when both exits serve the same line.
+      const diverge =
+        prev &&
+        !dir &&
+        cur.w !== w &&
+        turn > 0.035 &&
+        graph[id].some(
+          ([u, , other, tag]) =>
+            u !== v &&
+            u !== prev.id &&
+            !tag &&
+            !other.construction &&
+            other[0] === l &&
+            Math.cos(
+              Math.atan2(dx(points[id], points[u]), dy(points[id], points[u])) -
+                cur.theta,
+            ) > Math.cos(turn * 0.4),
+        );
       const penalty =
+        (diverge ? 160 : 0) +
         (!dir && side21(points[id], points[v], w) < 0 ? d * 0.2 : 0) +
         (dir === -1 ? d * 40 + 100 : 0) +
-        (dir === 5 && cur.w !== w ? 1250 : 0) +
+        (dir === 5 && cur.dir !== 5 ? 1250 : 0) +
         (graph[id].length > 2 ? 12000 : 80) * turn * turn;
       push({
         id: v,

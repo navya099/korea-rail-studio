@@ -127,13 +127,14 @@ const imagery24 = (() => {
     ["내 KMZ", "#b7fc63", 2.4],
     ["주행선", "#36f5c3", 3],
     ["영상 목표", "#ff8b24", 2],
+    ["OpenBVE 출력", "#fff153", 2],
   ];
   const checks = layers.map(([name, color], k) => {
     const label = document.createElement("label"),
       box = document.createElement("input"),
       swatch = document.createElement("i");
     box.type = "checkbox";
-    box.checked = k !== 4;
+    box.checked = k !== 4 && k !== 8;
     box.id = "layer24_" + k;
     box.onchange = vectors;
     swatch.style.background = color;
@@ -429,6 +430,13 @@ const imagery24 = (() => {
     for (let i = 1; i < route.path.length; i++) {
       const e = { a: route.path[i - 1].p, b: route.path[i].p };
       if (include(e)) segments[6].push(e);
+      if (route.preview27) {
+        const part = route.preview27[i - 1];
+        for (let j = 0; j < part.length; j++) {
+          const arc = { a: part[j], b: part[j + 1] ?? route.preview27[i][0] };
+          if (include(arc)) segments[8].push(arc);
+        }
+      }
     }
     const trace = preview ?? route.trace25;
     if (trace)
