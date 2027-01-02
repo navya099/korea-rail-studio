@@ -541,7 +541,7 @@ function routeGeometry(r, opt) {
   // Collapse nearly uniform signed curvature to a common radius. Preserve
   // total heading across each group. Leave the entry and exit ramps free.
   const circular = new Float64Array(n);
-  for (let i = 0; i < n; ) {
+  for (let i = 0; i < n;) {
     const t = turns[i + 1];
     if (Math.abs(t) < 0.001) {
       i++;
@@ -823,6 +823,9 @@ function showGeometry(r) {
           " m"
         : "보정 보류")
     : "";
+  if (r.trace25?.multi)
+    $("traceStatus26").textContent +=
+      " · 인접선 보정 " + (r.layout?.changes29.length ?? 0) + "곳";
   quality21(r, rows);
   const canvas = $("profilePlot"),
     g = canvas.getContext("2d"),

@@ -5,7 +5,7 @@ html=Path('ui.html').read_text().replace('@@DIRS',html_dirs).replace('@@CREDITS'
 import json
 html=html.replace('@@MATERIALS',json.dumps({p.stem:base64.b64encode(p.read_bytes()).decode() for p in sorted(Path('assets').glob('*.jpg'))}))
 html=html.replace('@@FUSION',Path('fusion.js').read_text())
-html=html.replace('@@TRACE25',Path('switches27.js').read_text()+'\n'+Path('design26.js').read_text()+'\n'+Path('trace25.js').read_text()+'\n'+Path('trace28.js').read_text()+'\n'+Path('tiles28.js').read_text())
+html=html.replace('@@TRACE25',Path('switches27.js').read_text()+'\n'+Path('design26.js').read_text()+'\n'+Path('trace25.js').read_text()+'\n'+Path('trace28.js').read_text()+'\n'+Path('multi29.js').read_text()+'\n'+Path('tiles28.js').read_text())
 html=html.replace('@@IMPORT25',Path('import25.js').read_text())
 for key,path in [('PHOTOHTML','imagery.html'),('PHOTOJS','imagery.js'),('EDITJS','alignment_editor.js'),('GEOMETRY','geometry.js'),('EARTHWORKS','earthworks.js'),('CIVIL','civil.js'),('FACILITIES','facilities.js'),('DRIVING','driving.js'),('PATTERN','service.js'),('WAYSIDEJS','wayside.js'),('DETAILS','details.js'),('SURFACES','surfaces.js'),('URBAN','urban.js'),('ARCHITECTURE','architecture.js'),('STATION','station.js'),('TURNOUT','turnout.js'),('LAYOUT','layout.js'),('LANDSCAPE','landscape.js'),('TRACK','track.js'),('ZIP','zip.js'),('ENGINE','engine.js'),('EXPORT','export.js')]:
  html=html.replace('@@'+key,Path(path).read_text())

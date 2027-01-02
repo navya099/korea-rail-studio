@@ -46,7 +46,7 @@ function tunnelPairs23(blocks) {
   const fixes = [];
   let run = [];
   function flush() {
-    for (let i = 0; i < run.length; ) {
+    for (let i = 0; i < run.length;) {
       const a = run[i].x;
       if (Math.abs(a) < 4 || Math.abs(a) > 7 || Math.abs(run[i].y) >= 4) {
         i++;
@@ -355,6 +355,7 @@ function buildLayout(r, width, service = true) {
   refineParallel(blocks, r.list);
   const adjustments26 =
     typeof parallel26 === "function" ? parallel26(blocks, r.list) : [];
+  const changes29 = r.trace25?.multi ? restore29(r, blocks, width) : [];
   const turnouts = mapTurnouts(blocks, starts, ends, axis, degree);
   let active = new Map(),
     max = 0;
@@ -414,6 +415,7 @@ function buildLayout(r, width, service = true) {
     };
   });
   return {
+    changes29,
     adjustments26,
     fixes23,
     crossings21,

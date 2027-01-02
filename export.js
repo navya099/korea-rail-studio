@@ -363,6 +363,16 @@ function generate(r, selected, opt) {
         )
         .join("\r\n"),
     );
+  if (r.trace25?.multi) {
+    write("tracks29.csv", report29(r));
+    write(
+      "restored29.csv",
+      [
+        "distance_m,chain,old_right_m,new_right_m,track_id",
+        ...(layout?.changes29 ?? []).map((a) => a.join(",")),
+      ].join("\r\n"),
+    );
+  }
   if (r.trace25)
     write(
       "imagery-targets.csv",
@@ -1130,7 +1140,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.28 " +
+      " / Korea Rail Studio 0.29 " +
       (simulation21 ? "의성 복선 가정 (개통 미확인)" : "") +
       " / © OpenStreetMap contributors",
     ".Gauge 1435",

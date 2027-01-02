@@ -128,6 +128,9 @@ const imagery24 = (() => {
     ["주행선", "#36f5c3", 3],
     ["영상 목표", "#ff8b24", 2],
     ["OpenBVE 출력", "#fff153", 2],
+    ["영상 배선 · 강함", "#52ddff", 2.7],
+    ["추정", "#ff91e7", 2],
+    ["분기 후보", "#ff5049", 5],
   ];
   const checks = layers.map(([name, color], k) => {
     const label = document.createElement("label"),
@@ -331,9 +334,15 @@ const imagery24 = (() => {
             route.trace25.report.image_rms_before.toFixed(3) +
             " → " +
             route.trace25.report.image_rms_after.toFixed(3) +
-            " m"
+            " m" +
+            (route.trace25.multi
+              ? " · 인접선 보정 " + (route.layout?.changes29.length ?? 0) + "곳"
+              : "")
         : route?.trace25
-          ? "보정 미적용 · 편집 또는 안전 제한"
+          ? "주행선 보정 보류" +
+            (route.trace25.multi
+              ? " · 인접선 보정 " + (route.layout?.changes29.length ?? 0) + "곳"
+              : " · 편집 또는 안전 제한")
           : "Z18·19 위성 또는 내 XYZ",
     );
   }
@@ -341,12 +350,17 @@ const imagery24 = (() => {
     const data = preview ?? route.trace25;
     if (!data) return;
     save19(
-      data.report.engine === 28 ? "trace28.json" : "trace25.json",
+      data.multi
+        ? "trace29.json"
+        : data.report.engine === 28
+          ? "trace28.json"
+          : "trace25.json",
       JSON.stringify(
         {
           from: route.list[0].name,
           to: route.list.at(-1).name,
           report: data.report,
+          samples29: data.samples29,
           coordinates:
             data.report.engine === 28
               ? route.path.map((o) =>
@@ -378,12 +392,12 @@ const imagery24 = (() => {
   $("undo25").onclick = () => {
     delete route.trace25;
     reset25();
-    showGeometry(route);
+    refreshTracks();
   };
   $("apply25").onclick = () => {
     if (!preview) return;
     route.trace25 = preview;
-    showGeometry(route);
+    refreshTracks();
     reset25();
     redraw();
   };
@@ -394,7 +408,7 @@ const imagery24 = (() => {
     }
     const offline = base.value === "local",
       mixed = $("mode28").value === "mixed",
-      z = mixed ? 18 : +zoom.value;
+      z = mixed ? 18 : $("mode28").value === "multi" ? 19 : +zoom.value;
     if ((!offline && base.value !== "Satellite") || z < 18)
       return result25("브이월드 위성 또는 내 XYZ에서 Z18·19 선택");
     if (offline && !local.size) return result25("위성 XYZ 폴더를 열어 주세요");
@@ -412,7 +426,13 @@ const imagery24 = (() => {
     lock28(true);
     const load = loader28(disk, offline, local);
     try {
-      const analyze = $("mode28").value === "classic" ? trace25 : trace28;
+      const analyze =
+        $("mode28").value === "multi"
+          ? multi29
+          : $("mode28").value === "classic"
+            ? trace25
+            : trace28;
+      const original = route;
       const data = await analyze(
         route,
         lo,
@@ -425,11 +445,12 @@ const imagery24 = (() => {
         mixed,
       );
       signal.throwIfAborted();
+      if (route !== original) return;
       const q = data.report;
       q.source = offline ? "XYZ" : "VWorld";
       preview = data;
       $("report25").disabled = false;
-      $("apply25").disabled = !q.accepted;
+      $("apply25").disabled = !q.accepted && !data.multi?.points.length;
       result25(
         (q.engine === 28 ? "5 m 표본 " + q.samples + " · " : "") +
           "분석 " +
@@ -441,6 +462,12 @@ const imagery24 = (() => {
           " · 후보 " +
           q.accepted +
           "점" +
+          (data.multi
+            ? " · 영상 선로 조각 " +
+              data.multi.stats.chains +
+              " · 분기 후보 " +
+              data.multi.stats.branches
+            : "") +
           (q.conflicts ? " · 해상도 충돌 " + q.conflicts : ""),
       );
     } catch (e) {
@@ -596,6 +623,26 @@ const imagery24 = (() => {
       }
     }
     const trace = preview ?? route.trace25;
+    if (trace?.multi) {
+      let prev;
+      for (const p of trace.multi.points) {
+        const a = route.path[p.i];
+        if (!prev || prev.id !== p.id) {
+          prev = p;
+          continue;
+        }
+        const z = +zoom.value;
+        const line = {
+          a: lonlat24(strip25(route.path[prev.i], z)(0, prev.d), z),
+          b: lonlat24(strip25(a, z)(0, p.d), z),
+        };
+        if (include(line))
+          segments[
+            p.branch || prev.branch ? 11 : p.strong && prev.strong ? 9 : 10
+          ].push(line);
+        prev = p;
+      }
+    }
     if (trace)
       trace.offsets.forEach((d, i) => {
         if (!d) return;
@@ -609,7 +656,9 @@ const imagery24 = (() => {
       });
     checks.forEach((box, i) => {
       box.parentNode.hidden =
-        (i === 5 && !overlay19.length) || (i === 7 && !trace);
+        (i === 5 && !overlay19.length) ||
+        (i === 7 && !trace) ||
+        (i >= 9 && !trace?.multi);
       const missing = i >= 1 && i <= 4 && !pack20.length;
       box.parentNode.lastChild.textContent =
         layers[i][0] + " " + (missing ? "미로드" : segments[i].length);

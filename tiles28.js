@@ -137,11 +137,15 @@ async function archive28(files, defaultZ) {
   const groups = new Map(),
     tiles = new Map();
   for (const f of files) {
+    const volume = f.name.match(/^(.+)\.z([0-9]{2,3})$/i);
     const m = f.name.match(/^(.+\.zip)(?:\.(\d{3}))?$/i);
-    if (!m) throw Error("ZIP 또는 .zip.001 형식을 선택하세요.");
-    if (!groups.has(m[1])) groups.set(m[1], new Map());
-    const parts = groups.get(m[1]),
-      i = Number(m[2] ?? 0);
+    if (!m && !volume)
+      throw Error("ZIP, .z01 또는 .zip.001 형식을 선택하세요.");
+    const key = (volume ? volume[1] + ".zip" : m[1]).toLowerCase();
+    if (!groups.has(key)) groups.set(key, new Map());
+    const parts = groups.get(key),
+      i = volume ? -Number(volume[2]) : Number(m[2] ?? 0);
+    if (!i && (volume || m[2])) throw Error("분할 번호는 1부터 시작합니다.");
     if (parts.has(i)) throw Error("분할 파일 중복");
     parts.set(i, f);
   }
@@ -150,17 +154,30 @@ async function archive28(files, defaultZ) {
     u = (v, i) => v.getUint16(i, true),
     l = (v, i) => v.getUint32(i, true);
   for (const [name, parts] of groups) {
-    if (parts.has(0) && parts.size !== 1)
+    const offsets = [0],
+      pieces = [];
+    if ([...parts.keys()].some((n) => n < 0)) {
+      if (!parts.has(0)) throw Error("마지막 .zip도 함께 선택하세요.");
+      for (let n = 1; n < parts.size; n++) {
+        const part = parts.get(-n);
+        if (!part)
+          throw Error("분할 누락 · .z01부터 .zip까지 함께 선택하세요.");
+        offsets.push(offsets.at(-1) + part.size);
+        pieces.push(part);
+      }
+      pieces.push(parts.get(0));
+    } else if (parts.has(0) && parts.size !== 1)
       throw Error("원본 ZIP과 분할 파일을 따로 선택하세요.");
-    const f =
-      parts.get(0) ??
-      new Blob(
-        Array.from({ length: parts.size }, (_, i) => {
-          if (!parts.has(i + 1))
-            throw Error("분할 파일 누락 · 001부터 모두 선택하세요.");
-          return parts.get(i + 1);
-        }),
-      );
+    const f = pieces.length
+      ? new Blob(pieces)
+      : (parts.get(0) ??
+        new Blob(
+          Array.from({ length: parts.size }, (_, i) => {
+            if (!parts.has(i + 1))
+              throw Error("분할 파일 누락 · 001부터 모두 선택하세요.");
+            return parts.get(i + 1);
+          }),
+        ));
     const fallback = name.match(/^(?:z)?(18|19)\b|^(18|19)_/i);
     const v = await read(f, Math.max(0, f.size - 65557), 65557);
     let i = v.byteLength - 22;
@@ -169,14 +186,18 @@ async function archive28(files, defaultZ) {
       throw Error(
         "ZIP 끝을 찾을 수 없거나 ZIP64입니다. 압축을 풀고 폴더로 여세요.",
       );
-    const c = await read(f, l(v, i + 16), l(v, i + 12)),
+    if (u(v, i + 4) !== offsets.length - 1 || u(v, i + 6) >= offsets.length)
+      throw Error("분할 ZIP 디스크 번호 오류 · 모든 조각을 선택하세요.");
+    const c = await read(f, offsets[u(v, i + 6)] + l(v, i + 16), l(v, i + 12)),
       utf = new TextDecoder();
-    for (let j = 0; j < c.byteLength; ) {
+    for (let j = 0; j < c.byteLength;) {
       if (l(c, j) !== 0x02014b50) throw Error("ZIP 목차 오류");
       const path = utf
         .decode(new Uint8Array(c.buffer, j + 46, u(c, j + 28)))
         .replaceAll("\\", "/");
-      const off = l(c, j + 42),
+      const disk = u(c, j + 34);
+      if (disk >= offsets.length) throw Error("분할 ZIP 디스크 누락");
+      const off = offsets[disk] + l(c, j + 42),
         size = l(c, j + 20),
         len = l(c, j + 24),
         mode = u(c, j + 10),

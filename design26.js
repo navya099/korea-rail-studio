@@ -221,7 +221,7 @@ function parseTrace26(r, data) {
   }
   const offsets = precise ? targets28(r, hits) : accept25(hits);
   const accepted = offsets.filter(Boolean).length;
-  if (!accepted)
+  if (!accepted && !(precise && data.samples29?.length))
     throw Error("이 경로에서 연속성 검사를 통과한 관측값이 없습니다.");
   return {
     hits,

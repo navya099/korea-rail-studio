@@ -489,7 +489,8 @@ function changeEdits(edits, record = true) {
   if (record) history19 = [...history19.slice(-19), snapshot19()];
   current.edits = next;
   listEdits(current);
-  showGeometry(current);
+  if (current.trace25?.multi) refreshTracks();
+  else showGeometry(current);
 }
 function reroute19(pins, edits, at, record = true, expected) {
   if (
@@ -514,7 +515,9 @@ function reroute19(pins, edits, at, record = true, expected) {
   if (!current.request || $("save").disabled)
     throw Error("자유 경로를 먼저 탐색하세요.");
   const { start, end, prefer } = current.request;
-  const next = route(start, end, prefer, null, pins);
+  const next = current.request?.keep29
+    ? through29(start, end, prefer, pins)
+    : route(start, end, prefer, null, pins);
   if (expected != null && expected !== next.len)
     throw Error("경로 길이가 일치하지 않습니다.");
   if (

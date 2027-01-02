@@ -58,7 +58,17 @@ function accept25(hits) {
   });
 }
 
-async function trace25(r, lo, hi, z, load, signal, progress, observe) {
+async function trace25(
+  r,
+  lo,
+  hi,
+  z,
+  load,
+  signal,
+  progress,
+  observe,
+  wide = false,
+) {
   const hits = Array(r.path.length).fill(null),
     cache = new Map();
   const report = {
@@ -114,21 +124,23 @@ async function trace25(r, lo, hi, z, load, signal, progress, observe) {
     }
     const point = strip25(o, z),
       [x, y] = point(0, 0);
-    const span =
-      Math.ceil(Math.hypot(...point(11, 0).map((v, k) => v - [x, y][k]))) + 2;
+    const span = wide
+      ? Math.ceil(Math.hypot(...point(27, 0).map((v, k) => v - [x, y][k]))) + 2
+      : Math.ceil(Math.hypot(...point(11, 0).map((v, k) => v - [x, y][k]))) + 2;
     const left = Math.floor((x - span) / 256),
       top = Math.floor((y - span) / 256);
-    const tiles = [];
+    const tiles = [],
+      stride = Math.floor((y + span) / 256) - top + 1;
     for (let a = left; a <= Math.floor((x + span) / 256); a++)
       for (let b = top; b <= Math.floor((y + span) / 256); b++)
-        tiles[(a - left) * 2 + b - top] = await read([z, a, b].join("/"));
-    if (tiles.some((v) => !v)) {
+        tiles[(a - left) * stride + b - top] = await read([z, a, b].join("/"));
+    if (!wide && tiles.some((v) => !v)) {
       report.missing++;
       continue;
     }
     report.read++;
     function sample(a, b) {
-      return tiles[((a >> 8) - left) * 2 + (b >> 8) - top][
+      return tiles[((a >> 8) - left) * stride + (b >> 8) - top]?.[
         (b & 255) * 256 + (a & 255)
       ];
     }
@@ -167,6 +179,7 @@ function apply25(rows, r, E, N, tangent, stations, junction) {
   // Retry with a stiffer curve penalty when a local constraint fails.
   const report = r.trace25.report;
   delete report.gain;
+  if (!r.trace25.offsets.some(Boolean)) return false;
   for (const gain of report.engine === 28 ? [1, 0.75, 0.5, 0.25] : [1])
     for (const penalty of [4, 9, 18]) {
       if (tryTrace26(rows, r, E, N, tangent, stations, junction, penalty, gain))

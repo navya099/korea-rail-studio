@@ -154,7 +154,7 @@ function side21(a, b, w) {
   return Math.abs(sum) >= 2 ? Math.sign(sum) : 0;
 }
 
-function search(start, end, prefer, visit, pins = []) {
+function search(start, end, prefer, visit, pins = [], transfer = 1250) {
   const ordered = Array.isArray(prefer) ? prefer : [];
   const q = [],
     cost = new Map(),
@@ -272,7 +272,7 @@ function search(start, end, prefer, visit, pins = []) {
         (diverge ? 160 : 0) +
         (!dir && side21(points[id], points[v], w) < 0 ? d * 0.2 : 0) +
         (dir === -1 ? d * 40 + 100 : 0) +
-        (dir === 5 && cur.dir !== 5 ? 1250 : 0) +
+        (dir === 5 && cur.dir !== 5 ? transfer : 0) +
         (graph[id].length > 2 ? 12000 : 80) * turn * turn;
       push({
         id: v,
@@ -291,6 +291,49 @@ function search(start, end, prefer, visit, pins = []) {
   return [];
 }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+// Compare complete legal routes, never jump between two nearby map points.
+function through29(start, end, prefer, pins = []) {
+  const base = route(start, end, prefer, null, pins);
+  base.request.keep29 = true;
+  if (!base.audit.crossovers) return base;
+  const seq = search(start, end, prefer, null, pins, 5000);
+  if (!seq.length) return base;
+  const alt = route(start, end, prefer, seq, pins);
+  const audit = routeAudit(
+    alt,
+    Array.isArray(prefer) ? prefer : prefer < 0 ? [] : [prefer],
+  );
+  if (
+    audit.crossovers >= base.audit.crossovers ||
+    audit.opposing_m > base.audit.opposing_m ||
+    audit.unspecified_m > base.audit.unspecified_m + 25 ||
+    alt.list.length !== base.list.length ||
+    alt.list.some((t, i) => t.name !== base.list[i].name) ||
+    Math.abs(alt.len - base.len) > 40 ||
+    alt.path.length !== base.path.length ||
+    alt.path.some((o, i) => dist(o.p, base.path[i].p) > 25)
+  )
+    return base;
+  // Require a continuous named through line in place of each detour.
+  let changed = 0;
+  for (let i = 0; i < alt.path.length; i++) {
+    const a = alt.path[i],
+      b = base.path[i];
+    if (dist(a.p, b.p) < 2) continue;
+    if (lines[a.w[0]].startsWith("미분류") || a.w[1] !== b.w[1]) return base;
+    changed++;
+  }
+  if (!changed) return base;
+  audit.before29 = base.audit.crossovers;
+  audit.replaced29 = base.audit.changes
+    .filter(
+      (c) =>
+        c.dir === 5 &&
+        !audit.changes.some((v) => v.dir === 5 && Math.abs(v.m - c.m) < 50),
+    )
+    .map((c) => c.m);
+  return Object.assign(alt, { audit, request: base.request, pins });
+}
 function route(start, end, prefer, fixed, pins = []) {
   const seq = fixed ?? search(start, end, prefer, null, pins);
   if (!seq.length)
@@ -525,11 +568,9 @@ function pairedAudit21(r) {
   if (!r.request || !r.audit || r.pins?.length) return null;
   if (r.paired21) return r.paired21;
   const { start, end, prefer } = r.request;
-  const rev = search(
-    end,
-    start,
-    Array.isArray(prefer) ? [...prefer].reverse() : prefer,
-  );
+  const order = Array.isArray(prefer) ? [...prefer].reverse() : prefer;
+  let rev = search(end, start, order);
+  if (rev.length && r.request.keep29) rev = through29(end, start, order).seq;
   const reverse = new Map(rev.map(([a, b]) => [b, a]));
   const shared = [],
     directions21 = [];

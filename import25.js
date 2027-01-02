@@ -194,7 +194,7 @@ async function read25(files, slot) {
         delete current.trace25;
         delete current.matches20;
         delete current.fused20;
-        showGeometry(current);
+        refreshTracks();
       }
     }
     clear.onclick = () => {
