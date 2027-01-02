@@ -25,7 +25,26 @@
     ><button id="in24" aria-label="확대">＋</button>
     <button id="home24">선로 중심</button><button id="edit24">편집기로</button>
   </div>
+  <details id="batch28">
+    <summary>전 구간 타일 관리 · 캐시 검사 / 이어받기 / ZIP</summary>
+    <div class="tools24">
+      <select id="level28" aria-label="저장 해상도"><option value="19">Z19</option><option value="18">Z18</option></select>
+      <select id="width28" aria-label="좌우 저장 범위"><option value="12">좌우 12 m · 추적용</option><option value="25" selected>좌우 25 m</option><option value="50">좌우 50 m</option><option value="100">좌우 100 m</option><option value="250">좌우 250 m</option></select>
+      <label><input type="checkbox" id="tunnel28" checked>터널 포함</label>
+      <label><input type="checkbox" id="station28" checked>역·보호 구간 포함</label>
+      <button id="check28">보유 검사</button><button id="get28">누락분 받기 · 이어받기</button>
+      <button id="stop28" disabled>중지</button><button id="csv28">목록 CSV</button>
+      <label><input type="checkbox" id="coverage28">보유 표시 · 녹색 보유 / 빨강 누락</label>
+    </div>
+    <div class="tools24">
+      <progress id="progress28" max="1" value="0"></progress><span role="status" id="status28"></span>
+      <button id="zip28">내 ZIP 추가</button><input id="zipFile28" type="file" multiple hidden>
+      <button id="clear28">내 타일 해제</button>
+    </div>
+    <small>저장 위치　%LOCALAPPDATA%\KoreaRailStudio\VWorldCache\Satellite　·　분할 ZIP은 001부터 함께 선택　·　지도 닫기 시 중지</small>
+  </details>
   <div class="tools24" style="background:#e9f5f5;padding-block:6px">
+    <select id="mode28" aria-label="추적 방식"><option value="precise">5 m 정밀 · 지도 배율</option><option value="mixed">5 m 통합 · Z18 → Z19</option><option value="classic">25 m 기존 방식</option></select>
     <select id="scope25" aria-label="추적 범위"><option value="near">현재 위치 ±1 km</option><option value="all">전 구간 · 대량 수신</option></select>
     <button id="run25" style="background:#076b65;color:white">자동 추적</button>
     <button id="apply25" disabled title="이전 추적 결과를 교체합니다">후보 적용</button>
@@ -63,6 +82,12 @@
   </div>
 </dialog>
 <style>
+  #batch28 {background:#f2f7fa;border-block:1px solid #d4e3e8;font-size:14px;padding:6px 18px;margin:0}
+  #batch28 summary {color:#12556a;font-weight:bold;cursor:pointer}
+  #atlas24 #batch28 .tools24 {padding:5px 0}
+  #atlas24 #batch28 progress {accent-color:#04756c}
+  #atlas24 #get28 {color:white;background:#076b65}
+  #atlas24 #get28:disabled {opacity:.5}
   #open24 {
     margin: 14px 0 0;
     background: #076b65;
@@ -82,6 +107,7 @@
     box-shadow: 0 20px 70px #06192555;
   }
   #atlas24[open] {
+    overflow-y:auto;
     display: flex;
     flex-direction: column;
   }

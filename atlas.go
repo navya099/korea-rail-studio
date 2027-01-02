@@ -156,9 +156,13 @@ func (a *atlasServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if r.URL.Query().Get("cache") == "only" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
 	url := fmt.Sprintf("https://xdworld.vworld.kr/2d/%s/service/%d/%d/%d.%s", m[1], z, x, y, kind)
 	req, _ := http.NewRequestWithContext(r.Context(), "GET", url, nil)
-	req.Header.Set("User-Agent", "KoreaRailStudio/0.27")
+	req.Header.Set("User-Agent", "KoreaRailStudio/0.28")
 	resp, err := a.client.Do(req)
 	if err != nil {
 		http.Error(w, "VWorld unavailable", 502)

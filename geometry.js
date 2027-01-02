@@ -360,6 +360,7 @@ function fit23(
   model,
   imagePenalty = 18,
   smoothing = false,
+  precise = false,
 ) {
   const n = rows.length;
   if (n < 10) return;
@@ -464,7 +465,9 @@ function fit23(
       const radius =
         Math.abs(t) < (p.radius ? 1e-7 : 0.00015)
           ? 0
-          : Math.round((100 * run) / t) / 100;
+          : precise
+            ? +(run / t).toFixed(6)
+            : Math.round((100 * run) / t) / 100;
       const error = Math.hypot(x - E[i], y - N[i]);
       const cross =
         (x - E[i]) * Math.cos(tangent[i]) - (y - N[i]) * Math.sin(tangent[i]);

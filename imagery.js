@@ -173,6 +173,151 @@ const imagery24 = (() => {
   const setText = (id, s) => ($(id).textContent = s);
   let controller, preview, lastTrace, lastApplied, lastMatches, lastRules;
   const result25 = (s) => setText("result25", s);
+  let plan = new Map(),
+    batch;
+  const managed = [
+    "get28",
+    "check28",
+    "level28",
+    "width28",
+    "station28",
+    "tunnel28",
+    "zip28",
+    "clear28",
+    "scope25",
+    "files24",
+    "base24",
+    "mode28",
+  ];
+  function lock28(on) {
+    for (const id of managed) $(id).disabled = on;
+    $("stop28").disabled = !batch;
+    $("run25").disabled = !!batch;
+    $("get28").disabled = on || !disk || base.value !== "Satellite";
+    $("check28").disabled = on || (!disk && base.value !== "local");
+  }
+  function planTiles() {
+    if (!route || batch) return;
+    const level = +$("level28").value;
+    plan = plan28(
+      route,
+      level,
+      +$("width28").value,
+      $("tunnel28").checked,
+      $("station28").checked,
+    );
+    $("progress28").value = 0;
+    setText(
+      "status28",
+      plan.size.toLocaleString() +
+        "장 · 약 " +
+        ((plan.size * (level === 19 ? 14 : 16)) / 1024).toFixed(0) +
+        " MiB · " +
+        (base.value === "local"
+          ? "내 XYZ " + local.size + "장"
+          : disk
+            ? "PC 캐시 기준"
+            : "Windows EXE에서 저장 가능"),
+    );
+    lock28(!!controller);
+    vectors();
+  }
+  $("batch28").ontoggle = () => {
+    if ($("batch28").open && !plan.size) planTiles();
+    vectors();
+  };
+  $("coverage28").onchange = vectors;
+  for (const id of ["level28", "width28", "station28", "tunnel28"])
+    $(id).onchange = planTiles;
+  $("csv28").onclick = () =>
+    save19(
+      "tiles-Z" + $("level28").value + ".csv",
+      "\uFEFFXYZ,from_m,to_m,state,bytes\r\n" +
+        Array.from(plan.values(), (t) =>
+          [t.id, t.start, t.end, t.state, t.bytes ?? ""].join(","),
+        ).join("\r\n"),
+    );
+  $("stop28").onclick = () => batch?.abort();
+  async function manage28(only) {
+    if (batch || controller) return;
+    if (!plan.size) planTiles();
+    batch = new AbortController();
+    lock28(true);
+    const offline = base.value === "local",
+      load = loader28(disk, offline, local, only);
+    const signal = batch.signal;
+    let last = "";
+    try {
+      await batch28(plan, load, signal, (n, s) => {
+        $("progress28").value = n / plan.size;
+        if (n % 30 === 0 && $("coverage28").checked) vectors();
+        last =
+          n +
+          " / " +
+          plan.size +
+          "장 · 보유 " +
+          ((s.local || 0) + (s.hit || 0)) +
+          " · 새 저장 " +
+          (s.saved || 0) +
+          " · 누락 " +
+          (s.missing || 0) +
+          " · 실패 " +
+          ((s.failed || 0) + (s["write-error"] || 0)) +
+          " · 임시 " +
+          (s.transient || 0);
+        setText("status28", last);
+      });
+      setText("status28", "완료 · " + last);
+    } catch (e) {
+      setText(
+        "status28",
+        (signal.aborted ? "중지됨" : e.message) + " · " + last,
+      );
+    } finally {
+      batch = null;
+      lock28(!!controller);
+      for (const [k, v] of cache) if (v.failed) cache.delete(k);
+      redraw();
+    }
+  }
+  $("get28").onclick = () => manage28(false);
+  $("check28").onclick = () => manage28(true);
+  function refreshLocal() {
+    for (const k of cache.keys()) if (k.startsWith("local/")) cache.delete(k);
+    reset25();
+    base.value = "local";
+    base.onchange();
+  }
+  $("clear28").onclick = () => {
+    local.clear();
+    refreshLocal();
+  };
+  $("zip28").onclick = () => $("zipFile28").click();
+  $("zipFile28").onchange = async (e) => {
+    const files = Array.from(e.target.files);
+    e.target.value = "";
+    if (!files.length) return;
+    lock28(true);
+    try {
+      const entries = await archive28(files, +$("level28").value);
+      for (const [id, file] of entries) local.set(id, file);
+      refreshLocal();
+      setText(
+        "status28",
+        "내 XYZ " +
+          local.size +
+          "장 · Z18 " +
+          [...local.keys()].filter((k) => k.startsWith("18/")).length +
+          "장 · Z19 " +
+          [...local.keys()].filter((k) => k.startsWith("19/")).length +
+          "장",
+      );
+    } catch (err) {
+      setText("status28", err.message);
+    } finally {
+      lock28(false);
+    }
+  };
   function reset25() {
     preview = null;
     $("apply25").disabled = true;
@@ -180,26 +325,34 @@ const imagery24 = (() => {
     $("undo25").disabled = !route?.trace25;
     result25(
       route?.trace25?.report.applied
-        ? "영상 후보 RMS " +
+        ? "보정 " +
+            route.trace25.report.accepted +
+            "점 · 영상 RMS " +
             route.trace25.report.image_rms_before.toFixed(3) +
             " → " +
             route.trace25.report.image_rms_after.toFixed(3) +
             " m"
         : route?.trace25
           ? "보정 미적용 · 편집 또는 안전 제한"
-          : "Z18·19 위성 또는 내 XYZ · 25 m 간격",
+          : "Z18·19 위성 또는 내 XYZ",
     );
   }
   $("report25").onclick = () => {
     const data = preview ?? route.trace25;
     if (!data) return;
     save19(
-      "trace25.json",
+      data.report.engine === 28 ? "trace28.json" : "trace25.json",
       JSON.stringify(
         {
           from: route.list[0].name,
           to: route.list.at(-1).name,
           report: data.report,
+          coordinates:
+            data.report.engine === 28
+              ? route.path.map((o) =>
+                  o.p.slice(0, 2).map((v) => Math.round(v * 1e7)),
+                )
+              : undefined,
           observations: data.hits.flatMap((e, i) =>
             e
               ? [
@@ -209,6 +362,9 @@ const imagery24 = (() => {
                     prior_m: e.prior,
                     target_right_m: data.offsets[i] || null,
                     strength: e.strength,
+                    support: e.support,
+                    spread: e.spread,
+                    level: e.level,
                   },
                 ]
               : [],
@@ -237,7 +393,8 @@ const imagery24 = (() => {
       return;
     }
     const offline = base.value === "local",
-      z = +zoom.value;
+      mixed = $("mode28").value === "mixed",
+      z = mixed ? 18 : +zoom.value;
     if ((!offline && base.value !== "Satellite") || z < 18)
       return result25("브이월드 위성 또는 내 XYZ에서 Z18·19 선택");
     if (offline && !local.size) return result25("위성 XYZ 폴더를 열어 주세요");
@@ -252,29 +409,20 @@ const imagery24 = (() => {
     $("run25").textContent = "중지";
     $("undo25").disabled = true;
     for (const id of ["base24", "files24", "scope25"]) $(id).disabled = true;
-    let lastRequest = 0;
-    async function load(id, signal) {
-      if (offline) return local.get(id);
-      const delay = lastRequest + 160 - Date.now();
-      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
-      signal.throwIfAborted();
-      lastRequest = Date.now();
-      const response = await fetch(
-        disk
-          ? "tiles/Satellite/" + id
-          : tile24("Satellite", ...id.split("/").map(Number)),
-        {
-          signal: AbortSignal.any([signal, AbortSignal.timeout(30000)]),
-          referrerPolicy: "no-referrer",
-        },
-      );
-      if (!response.ok) throw Error();
-      return response.blob();
-    }
-    load.local = offline;
+    lock28(true);
+    const load = loader28(disk, offline, local);
     try {
-      const data = await trace25(route, lo, hi, z, load, signal, (a, b) =>
-        result25("Z" + z + " 분석 " + a + " / " + b),
+      const analyze = $("mode28").value === "classic" ? trace25 : trace28;
+      const data = await analyze(
+        route,
+        lo,
+        hi,
+        z,
+        load,
+        signal,
+        (a, b, level) =>
+          result25("Z" + (level ?? z) + " 분석 " + a + " / " + b),
+        mixed,
       );
       signal.throwIfAborted();
       const q = data.report;
@@ -283,7 +431,8 @@ const imagery24 = (() => {
       $("report25").disabled = false;
       $("apply25").disabled = !q.accepted;
       result25(
-        "분석 " +
+        (q.engine === 28 ? "5 m 표본 " + q.samples + " · " : "") +
+          "분석 " +
           q.read +
           " · 보호 " +
           q.protected +
@@ -291,12 +440,14 @@ const imagery24 = (() => {
           q.missing +
           " · 후보 " +
           q.accepted +
-          "점",
+          "점" +
+          (q.conflicts ? " · 해상도 충돌 " + q.conflicts : ""),
       );
     } catch (e) {
       result25(signal.aborted ? "중지됨 · 기존 선형 유지" : e.message);
     } finally {
       controller = null;
+      lock28(false);
       $("run25").textContent = "자동 추적";
       $("undo25").disabled = !route.trace25;
       for (const id of ["base24", "files24", "scope25"]) $(id).disabled = false;
@@ -307,6 +458,12 @@ const imagery24 = (() => {
   function sync(r, i) {
     const changed = route !== r;
     route = r;
+    if (changed) {
+      batch?.abort();
+      controller?.abort();
+      plan.clear();
+      if ($("batch28").open) planTiles();
+    }
     if (
       changed ||
       lastTrace !== r.trace25 ||
@@ -465,6 +622,38 @@ const imagery24 = (() => {
     g.clearRect(0, 0, width, height);
     g.lineCap = "round";
     g.lineJoin = "round";
+    if ($("batch28").open && $("coverage28").checked) {
+      const z = +$("level28").value,
+        size = 256 * 2 ** (+zoom.value - z);
+      if (size >= 12) {
+        for (
+          let x = Math.floor(origin[0] / size);
+          x * size < origin[0] + width;
+          x++
+        )
+          for (
+            let y = Math.floor(origin[1] / size);
+            y * size < origin[1] + height;
+            y++
+          ) {
+            const t = plan.get([z, x, y].join("/"));
+            if (!t) continue;
+            const rgb =
+              t.state === "pending"
+                ? "167,184,199"
+                : ["saved", "hit", "local"].includes(t.state)
+                  ? "30,210,157"
+                  : "255,81,61";
+            g.fillStyle = "rgba(" + rgb + ",.16)";
+            g.strokeStyle = "rgba(" + rgb + ",.95)";
+            g.lineWidth = 1;
+            const u = x * size - origin[0],
+              v = y * size - origin[1];
+            g.fillRect(u, v, size, size);
+            g.strokeRect(u, v, size, size);
+          }
+      }
+    }
     layers.forEach(([, color, w], k) => {
       if (!checks[k].checked) return;
       for (const dashed of [false, true]) {
@@ -635,7 +824,7 @@ const imagery24 = (() => {
     const img = new Image();
     img.referrerPolicy = "no-referrer";
     let file = offline && local.get(t.id),
-      url = file ? URL.createObjectURL(file) : null;
+      url = file instanceof Blob ? URL.createObjectURL(file) : null;
     const timeout = setTimeout(
       () => {
         img.src = "";
@@ -657,6 +846,18 @@ const imagery24 = (() => {
     }
     img.onload = () => finish(true);
     img.onerror = () => finish(false);
+    if (offline && typeof file === "function") {
+      file()
+        .then((blob) => {
+          if (item.loading) {
+            url = URL.createObjectURL(blob);
+            img.src = url;
+          }
+        })
+        .catch(() => finish(false));
+      pump();
+      return;
+    }
     if (offline && !url) {
       finish(false);
       return;
@@ -806,6 +1007,7 @@ const imagery24 = (() => {
   $("close24").onclick = () => modal.close();
   modal.onclose = () => {
     controller?.abort();
+    batch?.abort();
     visible.clear();
     drag = null;
     clearTimeout(timer);
@@ -828,6 +1030,8 @@ const imagery24 = (() => {
   zoom.onchange = redraw;
   $("light24").oninput = paint;
   base.onchange = () => {
+    if ($("batch28").open) planTiles();
+    else plan.clear();
     $("pair24").hidden = base.value !== "segment";
     $("files24").hidden = base.value !== "local";
     $("retry24").hidden = ["local", "off", "segment"].includes(base.value);
@@ -877,7 +1081,6 @@ const imagery24 = (() => {
   $("files24").onclick = () => $("folder24").click();
   $("folder24").onchange = (e) => {
     reset25();
-    local.clear();
     for (const f of e.target.files) {
       const m = f.webkitRelativePath.match(
         /(?:^|\/)(1[2-9])\/(\d+)\/(\d+)\.(?:jpe?g|png)$/i,
@@ -885,6 +1088,7 @@ const imagery24 = (() => {
       if (m) local.set(m.slice(1).join("/"), f);
     }
     for (const k of cache.keys()) if (k.startsWith("local/")) cache.delete(k);
+    if (local.size) refreshLocal();
     if (!local.size)
       alert("Z/X/Y.jpeg 또는 Z/X/Y.png 구조의 폴더를 선택하세요.");
     redraw();

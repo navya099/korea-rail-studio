@@ -14,7 +14,7 @@ function strip25(o, z) {
 
 // Require both rails to have the same contrast polarity relative to their
 // flanks. Test both bright metal and dark lines over multiple sleepers.
-function pair25(pixel, prior = 0) {
+function pair25(pixel, prior = 0, scores28) {
   const scores = [];
   for (let j = -8; j <= 8; j++) {
     const d = j * 0.2;
@@ -32,6 +32,7 @@ function pair25(pixel, prior = 0) {
       light += Math.max(0, Math.min(150, -a, -b, -c, -e));
     }
     const strength = Math.max(dark, light) / 21;
+    if (scores28) scores28[j + 8] = strength;
     scores.push({ d, strength, rank: strength - 1.4 * Math.abs(d - prior) });
   }
   scores.sort((a, b) => b.rank - a.rank);
@@ -57,7 +58,7 @@ function accept25(hits) {
   });
 }
 
-async function trace25(r, lo, hi, z, load, signal, progress) {
+async function trace25(r, lo, hi, z, load, signal, progress, observe) {
   const hits = Array(r.path.length).fill(null),
     cache = new Map();
   const report = {
@@ -143,6 +144,10 @@ async function trace25(r, lo, hi, z, load, signal, progress) {
       );
     }
     const prior = r.fused20?.[i]?.offset || 0;
+    if (observe) {
+      observe(i, pixel, prior);
+      continue;
+    }
     const hit =
       pair25(pixel, prior) ??
       (z === 18 && r.fused20?.[i]?.kind >= 0 ? ballast26(pixel, prior) : null);
@@ -160,13 +165,26 @@ async function trace25(r, lo, hi, z, load, signal, progress) {
 // else anchor to the original integrated OpenBVE solution, including its yaw.
 function apply25(rows, r, E, N, tangent, stations, junction) {
   // Retry with a stiffer curve penalty when a local constraint fails.
-  for (const penalty of [4, 9, 18]) {
-    if (tryTrace26(rows, r, E, N, tangent, stations, junction, penalty))
-      return true;
-  }
+  const report = r.trace25.report;
+  delete report.gain;
+  for (const gain of report.engine === 28 ? [1, 0.75, 0.5, 0.25] : [1])
+    for (const penalty of [4, 9, 18]) {
+      if (tryTrace26(rows, r, E, N, tangent, stations, junction, penalty, gain))
+        return true;
+    }
   return false;
 }
-function tryTrace26(rows, r, E, N, tangent, stations, junction, penalty) {
+function tryTrace26(
+  rows,
+  r,
+  E,
+  N,
+  tangent,
+  stations,
+  junction,
+  penalty,
+  gain = 1,
+) {
   const { offsets, report, hits } = r.trace25;
   let rawBefore = 0,
     rawAfter = 0;
@@ -178,7 +196,7 @@ function tryTrace26(rows, r, E, N, tangent, stations, junction, penalty) {
     count = 0,
     unsafe = false;
   const trial = rows.map((p, i) => {
-    const move = active[i] ? clamp(active[i] - p.cross, -0.8, 0.8) : 0;
+    const move = active[i] ? gain * clamp(active[i] - p.cross, -0.8, 0.8) : 0;
     U.push(p.x23 + move * Math.cos(tangent[i]));
     V.push(p.y23 - move * Math.sin(tangent[i]));
     if (active[i]) {
@@ -188,7 +206,19 @@ function tryTrace26(rows, r, E, N, tangent, stations, junction, penalty) {
     }
     return { ...p, error: Math.abs(move), cross: -move };
   });
-  fit23(trial, U, V, tangent, stations, junction, active, null, penalty);
+  fit23(
+    trial,
+    U,
+    V,
+    tangent,
+    stations,
+    junction,
+    active,
+    null,
+    penalty,
+    false,
+    report.engine === 28,
+  );
   trial.forEach((p, i) => {
     const shift = Math.hypot(p.x23 - rows[i].x23, p.y23 - rows[i].y23);
     if (
@@ -212,6 +242,7 @@ function tryTrace26(rows, r, E, N, tangent, stations, junction, penalty) {
   });
   if (unsafe || !(after < before && rawAfter < rawBefore)) return false;
   report.curvature_penalty = penalty;
+  report.gain = gain;
   report.image_rms_before = Math.sqrt(rawBefore / count);
   report.image_rms_after = Math.sqrt(rawAfter / count);
   rows.forEach((p, i) => Object.assign(p, trial[i]));

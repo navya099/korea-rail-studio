@@ -44,7 +44,9 @@ func TestCache(t *testing.T) {
 		}
 	}
 	tile := "Satellite/18/225049/103688"
+	get(tile+"?cache=only", 204, "")
 	get(tile, 200, "saved")
+	get(tile+"?cache=only", 200, "hit")
 	get(tile, 200, "hit")
 	if calls != 1 {
 		t.Fatal("duplicate download")

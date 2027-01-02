@@ -170,6 +170,18 @@ function parseTrace26(r, data) {
     throw Error(
       "출발역·도착역과 전 구간 거리가 일치하는 Z18/19 분석 JSON을 선택하세요.",
     );
+  const precise = report.engine === 28;
+  if (
+    precise &&
+    (!Array.isArray(data.coordinates) ||
+      data.coordinates.length !== n ||
+      r.path.some((o, i) =>
+        [0, 1].some(
+          (k) => Math.round(o.p[k] * 1e7) !== data.coordinates[i]?.[k],
+        ),
+      ))
+  )
+    throw Error("분석 당시의 주행 경로 좌표가 다릅니다.");
   const hits = Array(n).fill(null),
     seen = new Set();
   for (const e of obs) {
@@ -186,15 +198,28 @@ function parseTrace26(r, data) {
       e.strength < 0
     )
       throw Error("잘못되거나 중복된 영상 관측값입니다.");
+    if (
+      precise &&
+      (!Number.isInteger(e.support) ||
+        e.support < 0 ||
+        e.support > 5 ||
+        !Number.isFinite(e.spread) ||
+        e.spread < 0 ||
+        ![18, 19].includes(e.level))
+    )
+      throw Error("정밀 추적 근거가 올바르지 않습니다.");
     seen.add(i);
     if (!r.block25[i])
       hits[i] = {
         d: e.image_right_m,
         strength: e.strength,
         prior: r.fused20[i].offset,
+        ...(precise
+          ? { support: e.support, spread: e.spread, level: e.level }
+          : {}),
       };
   }
-  const offsets = accept25(hits);
+  const offsets = precise ? targets28(r, hits) : accept25(hits);
   const accepted = offsets.filter(Boolean).length;
   if (!accepted)
     throw Error("이 경로에서 연속성 검사를 통과한 관측값이 없습니다.");
@@ -206,6 +231,7 @@ function parseTrace26(r, data) {
       from_m: 0,
       to_m: report.to_m,
       source: "JSON",
+      ...(precise ? { engine: 28, step_m: 5, mixed: !!report.mixed } : {}),
       matched: hits.filter(Boolean).length,
       accepted,
     },
