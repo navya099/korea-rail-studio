@@ -361,6 +361,7 @@ function fit23(
   imagePenalty = 18,
   smoothing = false,
   precise = false,
+  lateral = false,
 ) {
   const n = rows.length;
   if (n < 10) return;
@@ -433,12 +434,17 @@ function fit23(
       hh += a * (2 * xh + dx) + b * (2 * yh + dy) - c * c * inv;
       xh += dx - cx * c * inv;
       yh += dy - cy * c * inv;
-      xx += w - cx * cx * inv;
-      xy -= cx * cy * inv;
-      yy += w - cy * cy * inv;
+      const east = Math.cos(tangent[i]),
+        north = -Math.sin(tangent[i]);
+      const ex = p.x23 - E[i],
+        ey = p.y23 - N[i],
+        residual = ex * east + ey * north;
+      xx += (lateral ? w * east * east : w) - cx * cx * inv;
+      xy += (lateral ? w * east * north : 0) - cx * cy * inv;
+      yy += (lateral ? w * north * north : w) - cy * cy * inv;
       vh += v - c * gains[k + 3];
-      vx += w * (p.x23 - E[i]) - cx * gains[k + 3];
-      vy += w * (p.y23 - N[i]) - cy * gains[k + 3];
+      vx += w * (lateral ? residual * east : ex) - cx * gains[k + 3];
+      vy += w * (lateral ? residual * north : ey) - cy * gains[k + 3];
     }
     let x = 0,
       y = 0,
@@ -472,8 +478,13 @@ function fit23(
       const cross =
         (x - E[i]) * Math.cos(tangent[i]) - (y - N[i]) * Math.sin(tangent[i]);
       next.push({ x23: x, y23: y, yaw, radius, error, cross });
-      loss += error ** 2 + 5 * Math.max(0, error - 1.2) ** 2;
-      old += p.error ** 2 + 5 * Math.max(0, p.error - 1.2) ** 2;
+      if (lateral) {
+        loss += cross ** 2;
+        old += p.cross ** 2;
+      } else {
+        loss += error ** 2 + 5 * Math.max(0, error - 1.2) ** 2;
+        old += p.error ** 2 + 5 * Math.max(0, p.error - 1.2) ** 2;
+      }
       const [u, v, d] = integrateBlock(yaw, radius, p.pitch);
       x += u;
       y += v;
@@ -688,6 +699,8 @@ function routeGeometry(r, opt) {
     typeof restore27 === "function" && r.seq?.length && !r.edits?.length
       ? restore27(r, opt.layout, rows, east, north, tangent)
       : [];
+  if (typeof rebuild32 === "function")
+    rebuild32(r, rows, east, north, tangent, stations, junction);
   const limits = rows.map((v, i) =>
     !opt.cant ||
     v.switch27 ||
@@ -816,7 +829,7 @@ function showGeometry(r) {
       report.accepted +
       "점 · " +
       (report.applied
-        ? "RMS " +
+        ? "1차 RMS " +
           report.image_rms_before.toFixed(3) +
           " → " +
           report.image_rms_after.toFixed(3) +
@@ -826,6 +839,7 @@ function showGeometry(r) {
   if (r.trace25?.multi)
     $("traceStatus26").textContent +=
       " · 인접선 보정 " + (r.layout?.changes29.length ?? 0) + "곳";
+  if (r.path32) $("traceStatus26").textContent += summary32(r);
   quality21(r, rows);
   const canvas = $("profilePlot"),
     g = canvas.getContext("2d"),

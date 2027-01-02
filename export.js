@@ -345,6 +345,7 @@ function generate(r, selected, opt) {
   const layout = opt.layout;
   const geometry = routeGeometry(r, opt);
   write30(r, write, geometry.rows);
+  report32(r, geometry.rows, write);
   if (r.switches27?.length) write("switches27.csv", report27(r, geometry.rows));
   const sections = civilSections22(r, geometry, opt, urban, write);
   opt.sections22 = sections;
@@ -1152,7 +1153,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.31 " +
+      " / Korea Rail Studio 0.32 " +
       (simulation21 ? "의성 복선 가정 (개통 미확인)" : "") +
       " / © OpenStreetMap contributors",
     ".Gauge 1435",

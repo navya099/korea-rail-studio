@@ -133,13 +133,14 @@ const imagery24 = (() => {
     ["분기 후보", "#ff5049", 5],
     ["연결 추정", "#bb93ff", 3],
     ["누락 후보", "#fff076", 3],
+    ["재구성 전", "#fa729c", 2.5],
   ];
   const checks = layers.map(([name, color], k) => {
     const label = document.createElement("label"),
       box = document.createElement("input"),
       swatch = document.createElement("i");
     box.type = "checkbox";
-    box.checked = k !== 4 && k !== 8;
+    box.checked = k !== 4;
     box.id = "layer24_" + k;
     box.onchange = vectors;
     swatch.style.background = color;
@@ -329,8 +330,14 @@ const imagery24 = (() => {
     $("report25").disabled = !route?.trace25;
     $("undo25").disabled = !route?.trace25;
     result25(
-      route?.trace25?.report.applied
-        ? "보정 " +
+      route?.path32
+        ? "Z19" +
+            summary32(route) +
+            " · 인접선 " +
+            (route.layout?.changes29.length ?? 0) +
+            "곳"
+        : route?.trace25?.report.applied
+          ? "보정 " +
             route.trace25.report.accepted +
             "점 · 영상 RMS " +
             route.trace25.report.image_rms_before.toFixed(3) +
@@ -340,12 +347,14 @@ const imagery24 = (() => {
             (route.trace25.multi
               ? " · 인접선 보정 " + (route.layout?.changes29.length ?? 0) + "곳"
               : "")
-        : route?.trace25
-          ? "주행선 보정 보류" +
-            (route.trace25.multi
-              ? " · 인접선 보정 " + (route.layout?.changes29.length ?? 0) + "곳"
-              : " · 편집 또는 안전 제한")
-          : "Z18·19 위성 또는 내 XYZ",
+          : route?.trace25
+            ? "주행선 보정 보류" +
+              (route.trace25.multi
+                ? " · 인접선 보정 " +
+                  (route.layout?.changes29.length ?? 0) +
+                  "곳"
+                : " · 편집 또는 안전 제한")
+            : "Z18·19 위성 또는 내 XYZ",
     );
   }
   $("report25").onclick = () => {
@@ -617,6 +626,11 @@ const imagery24 = (() => {
     for (let i = 1; i < route.path.length; i++) {
       const e = { a: route.path[i - 1].p, b: route.path[i].p };
       if (include(e)) segments[6].push(e);
+      if (route.path32) {
+        const old = route.path32.before;
+        const edge = { a: old[i - 1][0], b: old[i][0] };
+        if (include(edge)) segments[14].push(edge);
+      }
       if (route.preview27) {
         const part = route.preview27[i - 1];
         for (let j = 0; j < part.length; j++) {
@@ -661,6 +675,7 @@ const imagery24 = (() => {
     }
     if (trace)
       trace.offsets.forEach((d, i) => {
+        if (trace === route.trace25) d = route.path32?.targets[i]?.d ?? d;
         if (!d) return;
         const a = route.path[i].p;
         if (!include({ a, b: a })) return;
