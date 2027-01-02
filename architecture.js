@@ -1,7 +1,24 @@
 // Project each footprint in one station tangent frame so a curved approach
 // cannot fold the walls. Distances are relative to the route's leading buffer.
 let stationShells;
+const bujeon31 = [
+  "Bujeon",
+  "BUJEON STATION",
+  "#184e74",
+  "#cf7562",
+  "158,79,66",
+];
 const hallStyle = {
+  165267655: bujeon31,
+  569354395: bujeon31,
+  812804112: ["Donghae", "DONGHAE STATION", "#184365", "#65cbd5", "38,104,145"],
+  1374128945: [
+    "Samcheok",
+    "SAMCHEOK STATION",
+    "#285755",
+    "#99c7b8",
+    "59,114,115",
+  ],
   "-7307085": ["Seoul", "SEOUL STATION", "#075694", "#75c1e6", "19,100,164"],
   210309806: ["Yongsan", "YONGSAN STATION", "#133960", "#65beb4", "26,125,138"],
   330258689: [
@@ -75,7 +92,16 @@ function stationFootprints(r, layout) {
       Math.max(0, Math.floor((origin + start) / 25)),
       Math.ceil((origin + end) / 25),
     );
-    const over = blocks.some((b) => l < b.right + 3 && h > b.left - 3);
+    // A building in the gap between two yards may be at ground level.
+    const over =
+      (l < 3 && h > -3) ||
+      blocks.some(
+        (b) =>
+          b.parts.some(
+            (p) => l < Math.max(p.x, p.y) + 3 && h > Math.min(p.x, p.y) - 3,
+          ) ||
+          b.pads.some((p) => l < Math.max(p.b, p.d) && h > Math.min(p.a, p.c)),
+      );
     const style = hallStyle[id] || defaultHall;
     // The southeast rectangular outer ring is the platform shed.
     const shed = id === -7307085 && pts.length === 5;
@@ -255,7 +281,7 @@ function buildHalls(r, l, opt, paint, label, rect, place, object, write) {
           );
         panel(
           sheet(top),
-          "standingSeam",
+          model === "Bujeon" && base > 0 ? "redSeam" : "standingSeam",
           white,
           Math.max(0.1, (y - x) / 8),
           (b - a) / 6,
@@ -289,7 +315,7 @@ function buildHalls(r, l, opt, paint, label, rect, place, object, write) {
         Math.max(1, Math.round((top - deck) / 5)),
       );
       wall(top - 0.45, top, "", steel);
-      if (!opt.lite && len > 8)
+      if ((!opt.lite || model !== "Standard") && len > 8)
         for (let n = 0; n < len; n += 7.5)
           add(
             x + ((u - x) * n) / len - 0.12,

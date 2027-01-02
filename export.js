@@ -621,7 +621,7 @@ function generate(r, selected, opt) {
                 [d - 0.3, y, 25],
                 [c + 0.3, y, 25],
               ],
-              "143,135,132",
+              yard ? "199,196,190" : "143,135,132",
               "gravel_floor_02",
               Math.max(1, Math.round((h - l) / 1.65)),
               15,
@@ -689,7 +689,17 @@ function generate(r, selected, opt) {
         for (const p of live)
           add(s, ".FreeObj " + p.rail + ";" + spanID + ";0;0;0");
         if (type !== 1 && phase % 2 === 0) {
-          for (const [L, R] of groups) {
+          for (const [left, right] of groups) {
+            // A footing spans both blocks at a station boundary.
+            const prev = layout.blocks[s / 25 - 1];
+            const guard =
+              !type && prev && (prev.pads.length || block.pads.length);
+            const L = guard
+              ? Math.min(left, Math.floor(prev.left - 3.4))
+              : left;
+            const R = guard
+              ? Math.max(right, Math.ceil(prev.right + 3.4))
+              : right;
             if (
               opt.detail &&
               !opt.lite &&
@@ -716,6 +726,7 @@ function generate(r, selected, opt) {
                 b = gaps[j],
                 mid = cm((a + b) / 2);
               if (
+                !guard &&
                 !block.pads.length &&
                 b - a >= 7 &&
                 mid - previous > 17 &&
@@ -1141,7 +1152,7 @@ function generate(r, selected, opt) {
     "With Route",
     ".Comment " +
       title +
-      " / Korea Rail Studio 0.30 " +
+      " / Korea Rail Studio 0.31 " +
       (simulation21 ? "의성 복선 가정 (개통 미확인)" : "") +
       " / © OpenStreetMap contributors",
     ".Gauge 1435",

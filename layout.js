@@ -701,6 +701,8 @@ function layoutPreview(r) {
       ctx.lineTo(X(p.end), Y(p.d));
       ctx.lineTo(X(p.end), Y(p.c));
       ctx.fill();
+      if (p.inset31)
+        line(p.s, (p.a + p.b) / 2, p.end, (p.c + p.d) / 2, "#147c99", 2);
     }
     for (const p of b.parts)
       line(p.s, p.x, p.end, p.y, p.row[3] ? "#b6a5ee" : "#c2d5dd", 2.5);
@@ -728,6 +730,13 @@ function layoutPreview(r) {
         ? " / 영상 후보 " + section.seen + " / 일치 " + section.matched
         : "");
   }
+  if (b.pads.length)
+    document.getElementById("trackStatus").textContent +=
+      " · 승강장 " +
+      b.pads.length +
+      "면 · Z19 지붕 폭 반영 " +
+      b.pads.filter((p) => p.inset31).length +
+      "면";
   const near = layout.turnouts.filter((t) => Math.abs(t.s - at) <= 300);
   if (near.length) {
     const t = near.sort((a, b) => Math.abs(a.s - at) - Math.abs(b.s - at))[0];

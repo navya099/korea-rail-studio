@@ -132,6 +132,7 @@ function fitPlatforms(r, l) {
       });
     }
   }
+  refinePlatforms31(r, l);
   for (const [j, t] of stops.entries()) {
     const pos = 250 + r.list[j].s;
     let pads = B.flatMap((b) => b.pads.filter((p) => p.j === j));
@@ -183,7 +184,7 @@ function fitPlatforms(r, l) {
         pads.push(p);
       }
     }
-    t.count = new Set(pads.map((p) => p.id)).size;
+    t.count = new Set(pads.map((p) => p.group31 ?? p.id)).size;
     t.model = pads[0]?.source || "omitted";
     t.kind = pads.some((p) => p.L && p.R)
       ? pads.some((p) => !p.L || !p.R)
@@ -244,6 +245,19 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
     }
     rect(g, "#454548", 0, 226, 512, 30);
   });
+  for (const [key, base, rib] of [
+    ["lightSeam", "#e3e4e0", "#b8bfc0"],
+    ["redSeam", "#ac6054", "#813f37"],
+  ]) {
+    paint(key, (g) => {
+      rect(g, base);
+      for (let i = 0; i < 512; i += 32) {
+        rect(g, rib, i, 0, 3, 256);
+        rect(g, "#ffffff55", i + 3, 0, 2, 256);
+      }
+      rect(g, rib, 0, 0, 512, 2);
+    });
+  }
   paint("standingSeam", (g) => {
     rect(g, "#9aa9ae");
     for (let i = 0; i < 512; i += 64) {
@@ -272,6 +286,9 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
     label(g, "안전문     •     출입문", 256, 23, 17, "white", 230);
   });
   buildHalls(r, l, opt, paint, label, rect, place, object, write);
+  const survey = [
+    "station,start_m,end_m,group,way,paired_way,ref,extended,roof,roof_inset_m,z19,min_center_gap_m,check",
+  ];
   const report = [
     "station,way,ref,source,start_m,end_m,left_m,right_m,left_end_m,right_end_m,type,door_side,screen,stop_m",
   ];
@@ -342,13 +359,15 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
         name = r.list[j].name,
         at = 250 + r.list[j].s,
         [model, en, brand, accent, trim] = t.style,
+        detailed =
+          !opt.lite || ["Bujeon", "Samcheok", "Donghae"].includes(model),
         mapped = l.halls.some((q) => q.j === j && q.base > 0),
         entry =
           r.path[clamp(k - 10, 0, r.path.length - 1)].w[1] !== 1 &&
           t.count >= 2 &&
           k === (mapped ? t.entry : Math.floor((at + 80) / 25)) &&
           len > 22,
-        sign = paint("stop" + j + "p" + id, (g) => {
+        sign = paint("stop" + j + "p" + id + (p.other31 ? "pair" : ""), (g) => {
           rect(g, navy);
           rect(g, "#f7fafb", 7, 7, 498, 242);
           rect(g, brand, 7, 188, 498, 61);
@@ -399,6 +418,24 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
             460,
           );
         });
+      const gap = clearance31(p, block.parts);
+      survey.push(
+        [
+          name.replaceAll(",", " "),
+          p.s,
+          p.end,
+          p.group31 ?? p.id,
+          id,
+          p.other31 ?? "",
+          ref.replaceAll(",", " "),
+          +!!p.aligned31,
+          +p.roof,
+          p.roof ? (p.inset31 ?? 0.18).toFixed(2) : "",
+          +!!p.inset31,
+          gap.toFixed(3),
+          gap < 1.63 ? "review" : "ok",
+        ].join(","),
+      );
       report.push(
         [
           name.replaceAll(",", " "),
@@ -441,7 +478,7 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
         if (!active) {
           for (const dy of [0.45, 0.94])
             edge(x, y, h + dy, h + dy + 0.065, z, f, "", steel);
-          if (!opt.lite)
+          if (detailed)
             for (let dz = 0; dz < len; dz += 2.5)
               part(
                 x + ((y - x) * dz) / len - 0.03,
@@ -487,10 +524,12 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
       }
       if (w < 2.65 || len < 6) continue;
       const roof = h + 3.91,
-        u = 0.18;
+        u = p.inset31 ?? 0.18,
+        span = w - 2 * u;
       const opening =
         entry &&
-        !opt.lite &&
+        detailed &&
+        span >= 5.5 &&
         w >= 6 &&
         Math.abs(d - b) <= 3 &&
         (!mapped ||
@@ -520,7 +559,7 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
                 level,
                 lo,
                 hi,
-                "standingSeam",
+                model === "Bujeon" || p.inset31 ? "lightSeam" : "standingSeam",
                 white,
                 Math.max(1, Math.round((r - l) / 5)),
                 (hi - lo) / 5,
@@ -542,7 +581,7 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
         ]) {
           edge(x, y, roof - 0.25, roof, z, f, "", silver);
           edge(x, y, roof - 0.24, roof - 0.12, z, f, "", trim);
-          if (!opt.lite) {
+          if (detailed) {
             const sign = x === left ? 1 : -1;
             slab(
               x,
@@ -579,8 +618,16 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
             part(x - 0.15, h, q - 0.15, 0.3, 3.65, 0.3, silver);
             part(x - 0.18, h, q - 0.18, 0.36, 0.54, 0.36, steel);
             part(x - 0.16, h + 1.25, q - 0.16, 0.32, 0.18, 0.32, trim);
-            part(x - w * 0.46, roof - 0.45, q - 0.1, w * 0.92, 0.2, 0.2, steel);
-            if (!opt.lite && mapped && w > 5 && len > 16) {
+            part(
+              x - span * 0.46,
+              roof - 0.45,
+              q - 0.1,
+              span * 0.92,
+              0.2,
+              0.2,
+              steel,
+            );
+            if (detailed && mapped && w > 5 && len > 16) {
               const shell = l.halls.find(
                 (t) =>
                   t.j === j &&
@@ -595,10 +642,10 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
                 part(x - 0.57, top - 0.71, q - 0.55, 1.14, 0.71, 1.1, silver);
               }
             }
-            if (!opt.lite)
+            if (detailed)
               for (const s of [-1, 1]) {
-                if (w > 4.5) {
-                  const arm = s * w * 0.42;
+                if (span > 4.5) {
+                  const arm = s * span * 0.42;
                   part(
                     Math.min(x, x + arm),
                     roof - 0.88,
@@ -623,15 +670,15 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
                 panel(
                   [
                     [x, roof - 1.26, q],
-                    [x + s * w * 0.34, roof - 0.45, q],
-                    [x + s * w * 0.28, roof - 0.45, q],
+                    [x + s * span * 0.34, roof - 0.45, q],
+                    [x + s * span * 0.28, roof - 0.45, q],
                     [x, roof - 1.06, q],
                   ],
                   "",
                   steel,
                 );
                 part(
-                  x + s * w * 0.31 - 0.09,
+                  x + s * span * 0.31 - 0.09,
                   roof - 0.51,
                   q - 1.25,
                   0.18,
@@ -719,12 +766,12 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
         continue;
       }
       const q = z + len * 0.5,
-        sw = Math.min(w - 1.4, 3.15);
-      if (p.roof && (k % 2 === 0 || opt.lite || w <= 3.7)) {
+        sw = Math.min(w - 1.4, span - 0.18, 3.15);
+      if (p.roof && (k % 2 === 0 || !detailed || w <= 3.7)) {
         for (const x of [m - sw * 0.33, m + sw * 0.33])
           part(x - 0.025, h + 3.1, q, 0.05, 0.6, 0.05, steel);
         cross(m - sw / 2, m + sw / 2, h + 1.85, h + 3.22, q, sign);
-        if (!opt.lite && ref && w >= 5) {
+        if (detailed && ref && span >= 4.6) {
           const refs = ref.split(";");
           for (const side of [-1, 1]) {
             const num = refs[side < 0 ? 0 : refs.length - 1];
@@ -736,13 +783,13 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
                 label(g, num, 256, 188, 188, "white", 436);
               },
             );
-            const x = m + side * (w / 2 - 0.93);
+            const x = m + side * (span / 2 - 0.75);
             part(x - 0.025, h + 3, q + 1.5, 0.05, 0.69, 0.05, steel);
             cross(x - 0.46, x + 0.46, h + 2.12, h + 3.02, q + 1.5, tile);
           }
         }
       }
-      if (!opt.lite && w > 3.7) {
+      if (detailed && w > 3.7) {
         for (const s of [-1, 1]) {
           const x = m + s * 0.23;
           if (k % 2) {
@@ -835,5 +882,6 @@ function stationObjects(r, l, opt, files, folder, object, place, write) {
       object("concourse" + k, () => mesh),
     );
   }
+  write("platform31.csv", survey.join("\r\n"));
   write("platform_geometry.csv", report.join("\r\n"));
 }

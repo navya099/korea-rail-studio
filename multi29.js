@@ -141,6 +141,7 @@ function classify29(r, samples) {
 
 async function multi29(r, lo, hi, z, load, signal, progress) {
   const samples = [];
+  const platforms31 = [];
   if (z !== 19 || !r.layout) throw Error("지도 배선과 Z19를 선택하세요.");
   // Only request tiles in the planned corridor, even at oblique crossings.
   const plan = plan28(r, 19, 25);
@@ -158,11 +159,14 @@ async function multi29(r, lo, hi, z, load, signal, progress) {
     (a, b) => progress(a, b, "19 배선"),
     (i, pixel) => {
       const peaks = peaks29(pixel);
+      if (r.layout.blocks[i + 10]?.pads?.length)
+        platforms31.push([i, bands31(pixel)]);
       if (peaks.length) samples.push([i, peaks]);
     },
     true,
   );
   const data = await trace28(r, lo, hi, 19, load, signal, progress);
+  data.platforms31 = platforms31;
   return attach29(r, data, samples);
 }
 function attach29(r, data, samples) {

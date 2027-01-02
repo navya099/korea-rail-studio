@@ -363,6 +363,7 @@ const imagery24 = (() => {
           to: route.list.at(-1).name,
           report: data.report,
           samples29: data.samples29,
+          platforms31: data.platforms31,
           coordinates:
             data.report.engine === 28
               ? route.path.map((o) =>
